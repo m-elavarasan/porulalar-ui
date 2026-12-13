@@ -1,5 +1,4 @@
 import { porulalarStore, increment } from '../lib/store';
-import { bankService } from '../services/bankService';
 import React, { useState } from 'react';
 import { Plus, Trash, CheckCircle, Landmark, WalletCards, Pencil, Building2, ArrowRightLeft } from 'lucide-react';
 import { Bank } from '../types';
@@ -21,54 +20,8 @@ export default function BanksPanel({ userId, banks, onRefreshData }: BanksPanelP
   const [currentBalance, setCurrentBalance] = useState('');
   const [isPrimary, setIsPrimary] = useState(false);
   const [editingBankId, setEditingBankId] = useState<string | null>(null);
-
-  // Account Aggregator States
-  const [showAaModal, setShowAaModal] = useState(false);
-  const [aaStep, setAaStep] = useState<'input' | 'otp' | 'success'>('input');
-  const [aaPhoneNumber, setAaPhoneNumber] = useState('');
-  const [aaBankName, setAaBankName] = useState('HDFC Bank');
-  const [aaConsentId, setAaConsentId] = useState('');
-  const [aaOtp, setAaOtp] = useState('');
-  const [isLinkingAa, setIsLinkingAa] = useState(false);
-
-  const handleInitiateAAConsent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!aaPhoneNumber) return;
-
-    setIsLinkingAa(true);
-    try {
-      const data = await bankService.createAAConsent(aaBankName, aaPhoneNumber);
-      setAaConsentId(data.consentId);
-      setAaStep('otp');
-    } catch (e) {
-      showAlert('Failed to connect with Account Aggregator portal.', 'Connection Error', 'error');
-    } finally {
-      setIsLinkingAa(false);
-    }
-  };
-
-  const handleVerifyAAOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!aaOtp) return;
-
-    setIsLinkingAa(true);
-    try {
-      await bankService.fetchAAData(aaConsentId, aaBankName);
-      setAaStep('success');
-      if (onRefreshData) onRefreshData();
-    } catch (e) {
-      showAlert('OTP Verification failed. Please try again.', 'Auth Error', 'error');
-    } finally {
-      setIsLinkingAa(false);
-    }
-  };
-
-  const closeAaModal = () => {
-    setShowAaModal(false);
-    setAaStep('input');
-    setAaPhoneNumber('');
-    setAaOtp('');
-  };
+  const [editingBalanceId, setEditingBalanceId] = useState<string | null>(null);
+  const [inlineBalanceVal, setInlineBalanceVal] = useState('');
 
   const [showTransferForm, setShowTransferForm] = useState(false);
   const [transferFromId, setTransferFromId] = useState('');
@@ -206,17 +159,15 @@ export default function BanksPanel({ userId, banks, onRefreshData }: BanksPanelP
     }
   };
 
-  const handleQuickUpdateBalance = async (bank: Bank) => {
-    const newBalanceStr = await showPrompt(`Enter new balance for ${bank.bankName} (Current: ₹${bank.currentBalance}):`, 'Update Balance', bank.currentBalance.toString());
-    if (newBalanceStr === null) return;
-    const newBalance = Number(newBalanceStr);
+  const handleSaveInlineBalance = async (bank: Bank) => {
+    const newBalance = Number(inlineBalanceVal);
     if (isNaN(newBalance)) {
       await showAlert('Please enter a valid number.', 'Error', 'error');
       return;
     }
-    
     try {
       await porulalarStore.updateRecord('banks', bank.id, { currentBalance: newBalance });
+      setEditingBalanceId(null);
       if (onRefreshData) onRefreshData();
     } catch (err) {
       console.error(err);
@@ -234,12 +185,6 @@ export default function BanksPanel({ userId, banks, onRefreshData }: BanksPanelP
           <p className="text-sm text-slate-500 mt-1">Manage your bank accounts and monitor balances.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowAaModal(true)}
-            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-sm px-5 py-2.5 rounded-xl transition-all border border-indigo-100 flex items-center gap-1.5 cursor-pointer shadow-3xs"
-          >
-            <Building2 className="h-4.5 w-4.5" /> Link AA (Sahamati)
-          </button>
           <button
             onClick={() => { resetTransferForm(); setShowTransferForm(!showTransferForm); setShowAddForm(false); }}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
@@ -390,16 +335,60 @@ export default function BanksPanel({ userId, banks, onRefreshData }: BanksPanelP
               <div className="mt-4 pt-4 border-t border-slate-50 flex justify-between items-end">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total</div>
                 <div className="flex items-center gap-2">
-                  <div className="text-2xl font-black font-mono text-slate-800">
-                    ₹{(Number(bank.currentBalance) || 0).toLocaleString('en-IN')}
-                  </div>
-                  <button 
-                    onClick={() => handleQuickUpdateBalance(bank)}
-                    className="p-1.5 bg-slate-100 hover:bg-indigo-100 text-slate-400 hover:text-indigo-600 rounded-lg transition-colors cursor-pointer"
-                    title="Quick Update Balance"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+                  {editingBalanceId === bank.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        autoFocus
+                        value={inlineBalanceVal}
+                        onChange={(e) => setInlineBalanceVal(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveInlineBalance(bank);
+                          if (e.key === 'Escape') setEditingBalanceId(null);
+                        }}
+                        className="w-28 px-2 py-1 text-sm font-bold tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveInlineBalance(bank)}
+                        className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingBalanceId(null)}
+                        className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBalanceId(bank.id);
+                          setInlineBalanceVal(String(bank.currentBalance ?? 0));
+                        }}
+                        className="text-2xl font-black font-mono text-slate-800 hover:text-emerald-700 cursor-pointer tabular-nums"
+                        title="Click to edit balance inline"
+                      >
+                        ₹{(Number(bank.currentBalance) || 0).toLocaleString('en-IN')}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingBalanceId(bank.id);
+                          setInlineBalanceVal(String(bank.currentBalance ?? 0));
+                        }}
+                        className="p-1.5 bg-slate-100 hover:bg-emerald-50 text-slate-400 hover:text-emerald-700 rounded-lg transition-colors cursor-pointer"
+                        title="Edit Balance Inline"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -407,92 +396,6 @@ export default function BanksPanel({ userId, banks, onRefreshData }: BanksPanelP
         )}
       </div>
 
-      {/* Account Aggregator Consent Modal */}
-      {showAaModal && (
-        <div className="fixed inset-0 bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 space-y-6 text-left">
-            <div>
-              <div className="h-10 w-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-3 shadow-3xs">
-                <Building2 className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-black text-slate-800">Sahamati Consent Portal</h3>
-              <p className="text-xs text-slate-400 mt-1">Simulate linking bank accounts securely via India's Account Aggregator architecture.</p>
-            </div>
-
-            {aaStep === 'input' && (
-              <form onSubmit={handleInitiateAAConsent} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Select Bank</label>
-                  <select 
-                    value={aaBankName} 
-                    onChange={e => setAaBankName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden"
-                  >
-                    <option value="HDFC Bank">HDFC Bank</option>
-                    <option value="State Bank of India">State Bank of India</option>
-                    <option value="ICICI Bank">ICICI Bank</option>
-                    <option value="Axis Bank">Axis Bank</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Aggregator Linked Phone Number</label>
-                  <input 
-                    type="tel" 
-                    required 
-                    placeholder="e.g. 9999988888" 
-                    value={aaPhoneNumber} 
-                    onChange={e => setAaPhoneNumber(e.target.value)} 
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden" 
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                  <button type="button" onClick={closeAaModal} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">Cancel</button>
-                  <button type="submit" disabled={isLinkingAa} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-md cursor-pointer">{isLinkingAa ? 'Connecting...' : 'Request Consent'}</button>
-                </div>
-              </form>
-            )}
-
-            {aaStep === 'otp' && (
-              <form onSubmit={handleVerifyAAOtp} className="space-y-4">
-                <div className="bg-amber-50 border border-amber-100 p-3.5 rounded-xl text-xs text-amber-700 font-medium">
-                  OTP request sent to +91 {aaPhoneNumber}. Enter any 6-digit passcode to verify consent.
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Enter OTP passcode</label>
-                  <input 
-                    type="text" 
-                    required 
-                    maxLength={6} 
-                    placeholder="e.g. 123456" 
-                    value={aaOtp} 
-                    onChange={e => setAaOtp(e.target.value)} 
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden tracking-widest text-center font-bold font-mono" 
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                  <button type="button" onClick={() => setAaStep('input')} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer">Back</button>
-                  <button type="submit" disabled={isLinkingAa} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-md cursor-pointer">{isLinkingAa ? 'Verifying OTP...' : 'Approve Consent'}</button>
-                </div>
-              </form>
-            )}
-
-            {aaStep === 'success' && (
-              <div className="space-y-4 text-center">
-                <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 mx-auto animate-bounce">
-                  <CheckCircle className="h-6 w-6" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-sm">Account Aggregator Linked!</h4>
-                  <p className="text-xs text-slate-500 mt-1">Successfully fetched and linked your bank accounts and historical statements via Sahamati FIP gateways.</p>
-                </div>
-                <div className="flex justify-center pt-2">
-                  <button type="button" onClick={closeAaModal} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-xl text-xs font-bold shadow-md cursor-pointer">Got It</button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

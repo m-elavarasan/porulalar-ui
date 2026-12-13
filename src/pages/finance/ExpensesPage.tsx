@@ -5,13 +5,8 @@ import { debounce } from '../../lib/utils';
 import ExpensePanel from '../../components/ExpensePanel';
 import { HubHeader } from '../../components/HubHeader';
 import { StatementUploadModal } from '../../components/StatementUploadModal';
-import { Receipt, ArrowDownLeft, Handshake, Upload } from 'lucide-react';
-
-const CASH_FLOW_TABS = [
-  { id: 'expenses', label: 'Expenses & Budgets', route: '/expenses', icon: Receipt },
-  { id: 'income', label: 'Income Ledger', route: '/income', icon: ArrowDownLeft },
-  { id: 'borrows', label: 'Borrow & Lend', route: '/borrows', icon: Handshake },
-];
+import { Receipt, Upload } from 'lucide-react';
+import { CASH_FLOW_TABS } from './cashFlowTabs';
 
 export default function ExpensesPage() {
   const { user } = useAuth();

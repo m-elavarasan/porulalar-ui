@@ -3,6 +3,9 @@ import { porulalarStore } from '../../lib/store';
 import { useAuth } from '../../App';
 import { debounce } from '../../lib/utils';
 import RecurringPanel from '../../components/RecurringPanel';
+import { HubHeader } from '../../components/HubHeader';
+import { Repeat } from 'lucide-react';
+import { CASH_FLOW_TABS } from '../finance/cashFlowTabs';
 
 export default function RecurringPage() {
   const { user } = useAuth();
@@ -43,11 +46,19 @@ export default function RecurringPage() {
   if (!user) return null;
 
   return (
-    <RecurringPanel
-      userId={user.uid}
-      recurringTransactions={recurringTransactions}
-      categories={categories.length > 0 ? categories : undefined}
-      onRefreshData={loadData}
-    />
+    <div className="space-y-4">
+      <HubHeader
+        title="Recurring Rules"
+        subtitle="Automate repeating bills, salaries & monthly obligations"
+        tabs={CASH_FLOW_TABS}
+        icon={Repeat}
+      />
+      <RecurringPanel
+        userId={user.uid}
+        recurringTransactions={recurringTransactions}
+        categories={categories.length > 0 ? categories : undefined}
+        onRefreshData={loadData}
+      />
+    </div>
   );
 }

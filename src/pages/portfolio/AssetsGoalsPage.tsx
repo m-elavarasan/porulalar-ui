@@ -4,12 +4,8 @@ import { useAuth } from '../../App';
 import { debounce } from '../../lib/utils';
 import AssetsGoalsPanel from '../../components/AssetsGoalsPanel';
 import { HubHeader } from '../../components/HubHeader';
-import { PiggyBank, Award } from 'lucide-react';
-
-const PORTFOLIO_TABS = [
-  { id: 'investments', label: 'SIP Investments', route: '/investments', icon: PiggyBank },
-  { id: 'assets-goals', label: 'Assets & Goals', route: '/assets-goals', icon: Award },
-];
+import { Award } from 'lucide-react';
+import { WEALTH_HUB_TABS } from '../obligations/wealthHubTabs';
 
 export default function AssetsGoalsPage() {
   const { user } = useAuth();
@@ -56,7 +52,7 @@ export default function AssetsGoalsPage() {
       <HubHeader
         title="Portfolio & Asset Management"
         subtitle="Track mutual funds, SIPs, gold, real estate assets, and long-term financial targets."
-        tabs={PORTFOLIO_TABS}
+        tabs={WEALTH_HUB_TABS}
         icon={Award}
       />
       <AssetsGoalsPanel

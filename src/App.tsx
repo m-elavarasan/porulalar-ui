@@ -56,6 +56,7 @@ import {
 // Pages
 import {
   DashboardPage,
+  MonthlySplitPage,
   ExpensesPage,
   IncomePage,
   InvestmentsPage,
@@ -67,13 +68,15 @@ import {
   CardsPage,
   BorrowsPage,
   RecurringPage,
+  SimulatorsPage,
   AIPage,
   SettingsPage,
   AdminPage
 } from './pages';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { SidebarNav } from './components/SidebarNav';
 import { FinancialSimulatorsPanel } from './components/FinancialSimulatorsPanel';
-import { GmailOnboardingModal } from './components/GmailOnboardingModal';
+import { OnboardingWizardModal } from './components/OnboardingWizardModal';
 
 // Auth State Interfaces
 export interface AuthUser {
@@ -251,34 +254,34 @@ export default function App() {
 
   if (needsAuth) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-6 select-none" id="auth-page">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white shadow-xl p-8 space-y-6 text-center">
-          <div className="mx-auto h-16 w-16 bg-indigo-50 rounded-2xl flex items-center justify-center border border-indigo-100 shadow-xs">
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center items-center p-6 select-none" id="auth-page">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm p-8 space-y-6 text-center">
+          <div className="mx-auto h-12 w-12 bg-slate-900 rounded-xl flex items-center justify-center text-white">
             {isSuperAdminRoute ? (
-              <ShieldCheck className="h-8 w-8 text-purple-600" />
+              <ShieldCheck className="h-6 w-6 text-purple-300" />
             ) : (
-              <Wallet className="h-8 w-8 text-indigo-600" />
+              <Wallet className="h-6 w-6" />
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              {isSuperAdminRoute ? 'SuperAdmin Terminal' : 'Porulalar Wealth Supervisor'}
+          <div className="space-y-1">
+            <h1 className="text-xl font-black text-slate-900 tracking-tight">
+              {isSuperAdminRoute ? 'SuperAdmin Terminal' : 'Porulalar Personal CFO'}
             </h1>
-            <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+            <p className="text-xs font-medium text-slate-500">
               {isSuperAdminRoute
-                ? 'High-security administrative portal for system metrics and user roles.'
-                : 'Sign in to access your personal wealth workspace.'}
+                ? 'Administrative portal for system metrics and user roles.'
+                : 'Sign in to your personal wealth & cashflow workspace.'}
             </p>
           </div>
 
           <div className="border-t border-slate-100 pt-5 space-y-4">
-            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <h2 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               {isSuperAdminRoute
                 ? 'Authenticate SuperAdmin'
                 : authMode === 'login'
-                ? 'Sign In to Your Account'
-                : 'Register a New Account'}
+                ? 'Sign In'
+                : 'Create Account'}
             </h2>
 
             {authError && (
@@ -288,7 +291,7 @@ export default function App() {
                   <span className="font-bold block">{authError}</span>
                   {!isSuperAdminRoute && authMode === 'login' && (
                     <span className="text-xs text-slate-600 block mt-1">
-                      Need an account? Click <button type="button" onClick={() => setAuthMode('register')} className="text-indigo-700 underline font-bold">Sign Up</button> to register.
+                      Need an account? Click <button type="button" onClick={() => setAuthMode('register')} className="text-emerald-700 underline font-bold">Sign Up</button>.
                     </span>
                   )}
                 </div>
@@ -304,7 +307,7 @@ export default function App() {
                   placeholder="Enter your email"
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none text-slate-900 text-sm font-bold transition-all"
+                  className="w-full h-11 px-3.5 rounded-xl text-sm font-medium"
                 />
               </div>
 
@@ -317,15 +320,15 @@ export default function App() {
                     placeholder="••••••••"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    className="w-full h-12 pl-4 pr-12 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none text-slate-900 text-sm font-bold transition-all"
+                    className="w-full h-11 pl-3.5 pr-11 rounded-xl text-sm font-medium"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-3 top-3 text-slate-400 hover:text-slate-700 cursor-pointer"
                     title={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
                   </button>
                 </div>
               </div>
@@ -333,10 +336,10 @@ export default function App() {
               <button
                 type="submit"
                 disabled={isLoggingIn}
-                className={`w-full h-12 mt-2 font-extrabold text-sm rounded-xl flex items-center justify-center transition-all shadow-md cursor-pointer disabled:opacity-50 ${
+                className={`w-full h-11 mt-2 font-bold text-sm rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
                   isSuperAdminRoute
                     ? 'bg-purple-600 hover:bg-purple-700 text-white'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
+                    : 'bg-slate-900 hover:bg-slate-800 text-white'
                 }`}
               >
                 {isLoggingIn ? (
@@ -348,14 +351,14 @@ export default function App() {
             </form>
 
             {!isSuperAdminRoute && (
-              <div className="pt-2 text-center text-xs font-bold">
+              <div className="pt-2 text-center text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => {
                     setAuthMode(authMode === 'login' ? 'register' : 'login');
                     setAuthError(null);
                   }}
-                  className="text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                  className="text-emerald-700 hover:text-emerald-800 underline cursor-pointer"
                 >
                   {authMode === 'login' ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}
                 </button>
@@ -374,9 +377,11 @@ export default function App() {
           <Route path="/" element={<AppLayout handleLogout={handleLogout} />}>
             <Route index element={<IndexRoute />} />
             <Route path="dashboard" element={<DashboardRoute />} />
+            <Route path="monthly-split" element={<MonthlySplitPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="income" element={<IncomePage />} />
             <Route path="borrows" element={<BorrowsPage />} />
+            <Route path="recurring" element={<RecurringPage />} />
             <Route path="banks" element={<BanksPage />} />
             <Route path="cards" element={<CardsPage />} />
             <Route path="loans" element={<LoansPage />} />
@@ -384,7 +389,7 @@ export default function App() {
             <Route path="chits" element={<ChitsPage />} />
             <Route path="investments" element={<InvestmentsPage />} />
             <Route path="goals" element={<AssetsGoalsPage />} />
-            <Route path="simulators" element={<FinancialSimulatorsPanel />} />
+            <Route path="simulators" element={<SimulatorsPage />} />
             <Route path="ai-advisor" element={<AIPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="admin" element={<AdminPage />} />
@@ -408,6 +413,10 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   const [schedulerMessage, setSchedulerMessage] = useState<string | null>(null);
   const [customCategories, setCustomCategories] = useState<any[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [privacyMode, setPrivacyMode] = useState<boolean>(
+    () => localStorage.getItem('porulalar_hide_balances') === 'true'
+  );
   const [isQuickActionOpen, setIsQuickActionOpen] = useState(false);
   const [activeQuickForm, setActiveQuickForm] = useState<'expense' | 'income' | 'investment' | null>(null);
 
@@ -482,7 +491,14 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
     const unsubLoans = porulalarStore.subscribe('loans', (items) => setLoans(items));
     const unsubEmis = porulalarStore.subscribe('emis', (items) => setEmis(items));
     const unsubChits = porulalarStore.subscribe('chits', (items) => setChits(items));
-    const unsubBanks = porulalarStore.subscribe('banks', (items) => setBanks(items));
+    const unsubBanks = porulalarStore.subscribe('banks', (items) => {
+      setBanks(items);
+      const onboardFlag = localStorage.getItem(`porulalar_onboarded_${user.uid}`);
+      const incomeItems = porulalarStore.getCache('income');
+      if (!onboardFlag && items.length === 0 && incomeItems.length === 0 && !isAdminUser) {
+        setIsOnboardingOpen(true);
+      }
+    });
     const unsubCards = porulalarStore.subscribe('cards', (items) => setCards(items));
 
     // Initial Scheduler Trigger once
@@ -652,10 +668,10 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   const getActiveTab = () => {
     const path = location.pathname;
     if (path.startsWith('/dashboard')) return 'dashboard';
-    if (path.startsWith('/expenses') || path.startsWith('/income') || path.startsWith('/borrows')) return 'cashflow';
+    if (path.startsWith('/monthly-split') || path.startsWith('/expenses') || path.startsWith('/income') || path.startsWith('/borrows')) return 'cashflow';
     if (path.startsWith('/banks') || path.startsWith('/cards')) return 'accounts';
     if (path.startsWith('/loans') || path.startsWith('/emis') || path.startsWith('/chits') || path.startsWith('/simulators')) return 'obligations';
-    if (path.startsWith('/investments') || path.startsWith('/assets-goals')) return 'portfolio';
+    if (path.startsWith('/investments') || path.startsWith('/goals') || path.startsWith('/assets-goals')) return 'portfolio';
     if (path.startsWith('/ai-advisor') || path.startsWith('/recurring') || path.startsWith('/settings')) return 'system';
     if (path.startsWith('/admin')) return 'admin';
     return 'dashboard';
@@ -666,7 +682,7 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   const handleTabClick = (tabId: string) => {
     const pathMap: Record<string, string> = {
       dashboard: '/dashboard',
-      cashflow: '/expenses',
+      cashflow: '/monthly-split',
       accounts: '/banks',
       obligations: '/loans',
       portfolio: '/investments',
@@ -677,7 +693,16 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] text-[#0f172a] flex flex-col font-sans selection:bg-indigo-500/20 selection:text-indigo-900" id="main-app">
+    <div className={`min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans ${!isAdminUser ? 'lg:pl-64' : ''} ${privacyMode ? 'privacy-active' : ''}`} id="main-app">
+      {!isAdminUser && (
+        <SidebarNav
+          userEmail={user?.email}
+          userPhoto={user?.photoURL}
+          onQuickAdd={() => setActiveQuickForm('expense')}
+          onOpenOnboarding={() => setIsOnboardingOpen(true)}
+          onLogout={handleLogout}
+        />
+      )}
       {/* Top Banner Message */}
       {schedulerMessage && (
         <div className="bg-emerald-600 text-white py-3 px-6 text-center text-sm font-semibold flex items-center justify-center gap-2 shadow-md animate-bounce">
@@ -747,44 +772,14 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
           </div>
         </header>
       ) : (
-        <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs sticky top-0 z-45 transition-all text-[#0f172a]">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 flex flex-col md:flex-row gap-3 md:gap-4 items-stretch md:items-center justify-between">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-xs">
-                  <Wallet className="h-5.5 w-5.5 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-base md:text-lg font-extrabold tracking-tight leading-tight text-slate-900">Porulalar Wealth</h1>
-                  <span className="text-[9px] text-blue-600 font-mono tracking-wider block font-bold uppercase">
-                    PERSONAL WEALTH WORKSPACE
-                  </span>
-                </div>
+        <header className="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 text-slate-900">
+          <div className="max-w-7xl mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-3">
+            {/* Mobile Brand */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="h-8 w-8 bg-slate-900 text-white rounded-xl flex items-center justify-center">
+                <Wallet className="h-4 w-4" />
               </div>
-
-              {/* Compact controls on mobile */}
-              <div className="flex items-center gap-2 md:hidden">
-                <button
-                  onClick={() => setIsNotificationsOpen(true)}
-                  className="p-1.5 text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white relative"
-                  title="Alerts & Notifications"
-                >
-                  <Bell className="h-4 w-4" />
-                  {alertCount > 0 && (
-                    <span className="absolute -top-1 -right-1 h-3.5 w-3.5 bg-rose-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center">
-                      {alertCount}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  onClick={handleLogout}
-                  className="p-1.5 text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white"
-                  title="Sign Out"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
+              <span className="text-sm font-black tracking-tight text-slate-900">Porulalar</span>
             </div>
 
             {/* GLOBAL SEARCH BAR */}
@@ -902,14 +897,29 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
               )}
             </div>
 
-            <div className="hidden md:flex items-center gap-3">
-              {/* Notification Bell */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  const next = !privacyMode;
+                  setPrivacyMode(next);
+                  localStorage.setItem('porulalar_hide_balances', String(next));
+                }}
+                className={`p-2 rounded-xl border cursor-pointer transition-colors ${
+                  privacyMode
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+                title={privacyMode ? 'Show Balances (Privacy Mode On)' : 'Hide Balances (Privacy Mode)'}
+              >
+                {privacyMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+
               <button
                 onClick={() => setIsNotificationsOpen(true)}
-                className="p-2.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200 bg-white shadow-xs cursor-pointer transition-all relative"
+                className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white cursor-pointer transition-colors relative"
                 title="Alerts & Notifications"
               >
-                <Bell className="h-4.5 w-4.5" />
+                <Bell className="h-4 w-4" />
                 {alertCount > 0 && (
                   <span className="absolute -top-1 -right-1 h-3.5 w-3.5 bg-rose-500 text-white text-[8px] font-bold rounded-full flex items-center justify-center">
                     {alertCount}
@@ -917,78 +927,28 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
                 )}
               </button>
 
-              {/* Settings Quick Access */}
               <button
                 onClick={() => navigate('/settings')}
-                className="p-2.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200 bg-white shadow-xs cursor-pointer transition-all"
-                title="Preferences & Settings"
+                className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white cursor-pointer"
+                title="Settings"
               >
-                <Sliders className="h-4.5 w-4.5" />
+                <Sliders className="h-4 w-4" />
               </button>
 
-              {/* Profile */}
-              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 py-1.5 px-3 rounded-xl select-none">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="avatar" className="h-5 w-5 rounded-full" />
-                ) : (
-                  <div className="h-5 w-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shadow-xs">
-                    {user?.email?.[0]?.toUpperCase() || 'U'}
-                  </div>
-                )}
-                <span className="text-xs font-bold text-slate-700 truncate max-w-[140px]">{user?.email || 'Active User'}</span>
-              </div>
-
-              {/* Logout */}
               <button
                 onClick={handleLogout}
-                className="p-2.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 bg-white shadow-xs cursor-pointer transition-all"
+                className="lg:hidden p-2 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 bg-white cursor-pointer"
                 title="Sign Out"
               >
-                <LogOut className="h-4.5 w-4.5" />
+                <LogOut className="h-4 w-4" />
               </button>
-            </div>
-          </div>
-
-          {/* FULL WIDTH HORIZONTAL HUB NAVIGATION BAR */}
-          <div className="border-t border-slate-100 bg-slate-50/80 px-4 md:px-6 py-2 overflow-x-auto scrollbar-none">
-            <div className="max-w-7xl mx-auto flex items-center gap-2">
-              {(() => {
-                type TabDef = { id: string; label: string; icon: any };
-                const hubs: TabDef[] = [
-                  { id: 'dashboard', label: 'Overview', icon: Grid },
-                  { id: 'cashflow', label: 'Cash Flow', icon: Receipt },
-                  { id: 'accounts', label: 'Accounts & Credit', icon: Building2 },
-                  { id: 'obligations', label: 'Obligations & Chits', icon: Percent },
-                  { id: 'portfolio', label: 'Portfolio & Assets', icon: PiggyBank },
-                  { id: 'system', label: 'AI Supervisor', icon: Sparkles }
-                ];
-
-                return hubs.map((tab) => {
-                  const IconComp = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => handleTabClick(tab.id)}
-                      className={`flex items-center gap-2 px-4 py-2 text-xs rounded-xl transition-all cursor-pointer whitespace-nowrap ${
-                        isActive
-                          ? 'bg-blue-600 text-white font-extrabold shadow-sm'
-                          : 'bg-white text-slate-700 hover:bg-slate-200/70 border border-slate-200/60 font-semibold'
-                      }`}
-                    >
-                      <IconComp className="h-4 w-4 shrink-0" />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                });
-              })()}
             </div>
           </div>
         </header>
       )}
 
-      {/* Main Layout view wrapper - 100% Width */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6">
+      {/* Main Layout view wrapper */}
+      <div className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pt-5 pb-24 lg:pb-10">
         <main className="w-full">
           {isAdminUser ? <AdminPage /> : <Outlet />}
         </main>
@@ -1050,74 +1010,63 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
         </div>
       )}
 
-      {/* Floating Action Quick Ledger */}
-      {!isAdminUser && (
-        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
-          {isQuickActionOpen && (
-            <div className="flex flex-col gap-2 animate-in slide-in-from-bottom duration-250 mb-2">
-              <button
-                onClick={() => {
-                  setActiveQuickForm('expense');
-                  setIsQuickActionOpen(false);
-                }}
-                className="flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4.5 py-2.5 rounded-2xl shadow-md text-xs transition-colors cursor-pointer border border-rose-500/30"
-              >
-                <Receipt className="h-4 w-4" />
-                <span>Log Quick Expense</span>
-              </button>
-              <button
-                onClick={() => {
-                  setActiveQuickForm('income');
-                  setIsQuickActionOpen(false);
-                }}
-                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4.5 py-2.5 rounded-2xl shadow-md text-xs transition-colors cursor-pointer border border-emerald-500/30"
-              >
-                <ArrowDownLeft className="h-4 w-4" />
-                <span>Log Quick Income</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            onClick={() => setIsQuickActionOpen(!isQuickActionOpen)}
-            className={`h-14 w-14 rounded-full flex items-center justify-center text-white shadow-lg border transition-colors cursor-pointer ${
-              isQuickActionOpen 
-                ? 'bg-slate-800 hover:bg-slate-900 border-slate-700 rotate-45' 
-                : 'bg-indigo-600 hover:bg-indigo-700 border-indigo-500'
-            }`}
-            title="Quick Action Ledger"
-          >
-            <Plus className="h-6 w-6" />
-          </button>
-        </div>
-      )}
-
-      {/* Rapid Add Modal */}
+      {/* Rapid Add & Grouped Navigation Modal */}
       {activeQuickForm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs animate-fade-in" id="quick-action-modal">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden animate-scale-in text-slate-900">
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden text-slate-900">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-2">
-                <div className={`h-9 w-9 rounded-xl flex items-center justify-center border ${
-                  activeQuickForm === 'expense' 
-                    ? 'bg-rose-50 border-rose-200 text-rose-600' 
-                    : activeQuickForm === 'income' 
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-600' 
-                    : 'bg-indigo-50 border-indigo-200 text-indigo-600'
-                }`}>
-                  {activeQuickForm === 'expense' ? <Receipt className="h-5 w-5" /> : activeQuickForm === 'income' ? <ArrowDownLeft className="h-5 w-5" /> : <PiggyBank className="h-5 w-5" />}
-                </div>
-                <div className="text-left">
-                  <h3 className="font-bold text-slate-900 text-sm">Rapidly Log New {activeQuickForm === 'expense' ? 'Expense' : 'Income'}</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Bypasses main tabs. Saves instantly.</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveQuickForm('expense')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    activeQuickForm === 'expense'
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  + Expense
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveQuickForm('income')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    activeQuickForm === 'income'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  + Income
+                </button>
               </div>
               <button
                 onClick={() => setActiveQuickForm(null)}
-                className="p-1.5 hover:bg-slate-200 rounded-xl text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+            <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex flex-wrap gap-1.5">
+              {[
+                { label: 'Monthly Split', path: '/monthly-split' },
+                { label: 'Chits', path: '/chits' },
+                { label: 'Investments', path: '/investments' },
+                { label: 'Loans', path: '/loans' },
+                { label: 'Cards', path: '/cards' },
+                { label: 'Ask CFO', path: '/ai-advisor' },
+              ].map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => {
+                    setActiveQuickForm(null);
+                    navigate(item.path);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 text-[11px] font-semibold text-slate-600 cursor-pointer transition-colors"
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
 
             {activeQuickForm === 'expense' && (
@@ -1295,6 +1244,13 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
         onOpenQuickAdd={() => setActiveQuickForm('expense')}
         isSuperAdmin={isAdminUser}
         onLogout={handleLogout}
+      />
+
+      <OnboardingWizardModal
+        isOpen={isOnboardingOpen}
+        userId={user?.uid || ''}
+        onClose={() => setIsOnboardingOpen(false)}
+        onComplete={() => porulalarStore.bootstrap(true)}
       />
     </div>
   );

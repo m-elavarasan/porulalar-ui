@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Receipt, Plus, CreditCard, Settings, ShieldCheck, LogOut } from 'lucide-react';
+import { Home, Table2, Plus, Sparkles, ShieldCheck, LogOut, Coins, Building2 } from 'lucide-react';
 
 interface MobileBottomNavProps {
   activeTab: string;
@@ -18,22 +18,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 }) => {
   if (isSuperAdmin) {
     return (
-      <div className="md:hidden fixed bottom-4 left-3 right-3 z-50 select-none">
-        <div className="bg-purple-950/95 backdrop-blur-2xl border border-purple-800 text-white rounded-3xl p-3 shadow-2xl flex items-center justify-between px-6">
+      <div className="lg:hidden fixed bottom-3 left-3 right-3 z-50 select-none">
+        <div className="bg-white/95 backdrop-blur-xl border border-slate-200 text-slate-900 rounded-2xl p-2.5 shadow-lg flex items-center justify-between px-5">
           <button
             onClick={() => onSelectTab('admin')}
-            className="flex items-center gap-2 py-2 px-4 rounded-2xl bg-purple-600 text-white font-extrabold text-xs shadow-md cursor-pointer"
+            className="flex items-center gap-2 py-2 px-4 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
           >
-            <ShieldCheck className="h-5 w-5" />
-            <span>SuperAdmin Console</span>
+            <ShieldCheck className="h-4 w-4" />
+            <span>SuperAdmin</span>
           </button>
           {onLogout && (
-            <button
-              onClick={onLogout}
-              className="p-2 text-purple-300 hover:text-rose-400 rounded-xl cursor-pointer transition-colors"
-              title="Sign Out"
-            >
-              <LogOut className="h-5 w-5" />
+            <button onClick={onLogout} className="p-2 text-slate-500 hover:text-rose-600 rounded-xl cursor-pointer">
+              <LogOut className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -41,57 +37,53 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     );
   }
 
+  const isOverview = activeTab === 'dashboard' || activeTab === '';
+  const isSplit = ['monthly-split', 'expenses', 'income', 'borrows', 'recurring'].includes(activeTab);
+  const isWealth = ['chits', 'loans', 'emis', 'investments', 'goals'].includes(activeTab);
+  const isAccounts = ['banks', 'cards'].includes(activeTab);
+  const isCfo = ['ai-advisor', 'simulators', 'settings'].includes(activeTab);
+
+  const itemClass = (active: boolean) =>
+    `flex flex-col items-center gap-0.5 py-1.5 px-2.5 rounded-xl transition-colors cursor-pointer ${
+      active ? 'text-emerald-700 bg-emerald-50 font-bold' : 'text-slate-500 hover:text-slate-900 font-medium'
+    }`;
+
   return (
-    <div className="md:hidden fixed bottom-4 left-3 right-3 z-50 select-none">
-      <div className="bg-slate-900/95 backdrop-blur-2xl border border-slate-800 text-white rounded-3xl p-2 shadow-2xl flex items-center justify-around relative">
-        <button
-          onClick={() => onSelectTab('dashboard')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
-            activeTab === 'dashboard' ? 'text-blue-400 bg-blue-500/20 font-bold' : 'text-slate-400 hover:text-white font-medium'
-          }`}
-        >
-          <Home className="h-5 w-5" />
+    <div className="lg:hidden fixed bottom-3 left-3 right-3 z-50 select-none">
+      <div className="bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl px-2 py-1.5 shadow-lg flex items-center justify-around relative">
+        <button onClick={() => onSelectTab('dashboard')} className={itemClass(isOverview)}>
+          <Home className="h-4 w-4" />
           <span className="text-[10px]">Overview</span>
         </button>
 
-        <button
-          onClick={() => onSelectTab('expenses')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
-            activeTab === 'expenses' || activeTab === 'income' || activeTab === 'borrows' ? 'text-blue-400 bg-blue-500/20 font-bold' : 'text-slate-400 hover:text-white font-medium'
-          }`}
-        >
-          <Receipt className="h-5 w-5" />
-          <span className="text-[10px]">Cash Flow</span>
+        <button onClick={() => onSelectTab('monthly-split')} className={itemClass(isSplit)}>
+          <Table2 className="h-4 w-4" />
+          <span className="text-[10px]">Split</span>
         </button>
 
         {onOpenQuickAdd && (
           <button
             onClick={onOpenQuickAdd}
-            className="-mt-7 h-13 w-13 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shadow-xl border-2 border-slate-900 cursor-pointer active:scale-95 transition-transform"
-            title="Quick Action"
+            className="-mt-5 h-11 w-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md border-2 border-white cursor-pointer"
+            title="Quick Log"
           >
-            <Plus className="h-6 w-6 stroke-[3]" />
+            <Plus className="h-5 w-5" />
           </button>
         )}
 
-        <button
-          onClick={() => onSelectTab('cards')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
-            activeTab === 'cards' || activeTab === 'banks' ? 'text-blue-400 bg-blue-500/20 font-bold' : 'text-slate-400 hover:text-white font-medium'
-          }`}
-        >
-          <CreditCard className="h-5 w-5" />
-          <span className="text-[10px]">Cards</span>
+        <button onClick={() => onSelectTab('chits')} className={itemClass(isWealth)}>
+          <Coins className="h-4 w-4" />
+          <span className="text-[10px]">Wealth</span>
         </button>
 
-        <button
-          onClick={() => onSelectTab('settings')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
-            activeTab === 'settings' ? 'text-blue-400 bg-blue-500/20 font-bold' : 'text-slate-400 hover:text-white font-medium'
-          }`}
-        >
-          <Settings className="h-5 w-5" />
-          <span className="text-[10px]">Settings</span>
+        <button onClick={() => onSelectTab('banks')} className={itemClass(isAccounts)}>
+          <Building2 className="h-4 w-4" />
+          <span className="text-[10px]">Accounts</span>
+        </button>
+
+        <button onClick={() => onSelectTab('ai-advisor')} className={itemClass(isCfo)}>
+          <Sparkles className="h-4 w-4" />
+          <span className="text-[10px]">CFO</span>
         </button>
       </div>
     </div>

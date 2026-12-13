@@ -557,7 +557,7 @@ export default function LoansPanel({ userId, loans, banks, cards, accessToken, o
                     <span className="font-bold text-slate-800 text-sm">₹{loan.borrowedAmount.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block mb-0.5">Outstanding Principal</span>
+                    <span className="text-slate-400 block mb-0.5">Balance Left to Pay</span>
                     <span className="font-bold text-rose-600 text-sm">₹{outstanding.toLocaleString('en-IN')}</span>
                   </div>
                   <div>

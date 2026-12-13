@@ -1,5 +1,6 @@
 export { default as AdminPage } from './admin/AdminPage';
 export { default as DashboardPage } from './finance/DashboardPage';
+export { default as MonthlySplitPage } from './finance/MonthlySplitPage';
 export { default as ExpensesPage } from './finance/ExpensesPage';
 export { default as IncomePage } from './finance/IncomePage';
 export { default as BorrowsPage } from './finance/BorrowsPage';

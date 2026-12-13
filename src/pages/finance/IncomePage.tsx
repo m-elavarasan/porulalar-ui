@@ -4,13 +4,8 @@ import { useAuth } from '../../App';
 import { debounce } from '../../lib/utils';
 import IncomePanel from '../../components/IncomePanel';
 import { HubHeader } from '../../components/HubHeader';
-import { Receipt, ArrowDownLeft, Handshake } from 'lucide-react';
-
-const CASH_FLOW_TABS = [
-  { id: 'expenses', label: 'Expenses & Budgets', route: '/expenses', icon: Receipt },
-  { id: 'income', label: 'Income Ledger', route: '/income', icon: ArrowDownLeft },
-  { id: 'borrows', label: 'Borrow & Lend', route: '/borrows', icon: Handshake },
-];
+import { ArrowDownLeft } from 'lucide-react';
+import { CASH_FLOW_TABS } from './cashFlowTabs';
 
 export default function IncomePage() {
   const { user } = useAuth();

@@ -4,14 +4,8 @@ import { useAuth } from '../../App';
 import { debounce } from '../../lib/utils';
 import ChitsPanel from '../../components/ChitsPanel';
 import { HubHeader } from '../../components/HubHeader';
-import { Briefcase, Clock, Percent, Activity } from 'lucide-react';
-
-const OBLIGATIONS_TABS = [
-  { id: 'loans', label: 'Liability Loans', route: '/loans', icon: Briefcase },
-  { id: 'emis', label: 'EMI Reminders', route: '/emis', icon: Clock },
-  { id: 'chits', label: 'Chit Funds', route: '/chits', icon: Percent },
-  { id: 'simulators', label: 'Simulators', route: '/simulators', icon: Activity },
-];
+import { Percent } from 'lucide-react';
+import { WEALTH_HUB_TABS } from './wealthHubTabs';
 
 export default function ChitsPage() {
   const { user } = useAuth();
@@ -57,7 +51,7 @@ export default function ChitsPage() {
       <HubHeader
         title="Obligations & Chit Funds"
         subtitle="Manage long-term loans, EMI schedules, chit fund investments, and financial payoff simulators."
-        tabs={OBLIGATIONS_TABS}
+        tabs={WEALTH_HUB_TABS}
         icon={Percent}
       />
       <ChitsPanel

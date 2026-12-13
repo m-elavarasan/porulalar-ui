@@ -16,8 +16,20 @@ createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('ServiceWorker registered successfully:', reg.scope))
-      .catch(err => console.error('ServiceWorker registration failed:', err));
+    if (import.meta.env.PROD) {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => console.log('ServiceWorker registered successfully:', reg.scope))
+        .catch(err => console.error('ServiceWorker registration failed:', err));
+    } else {
+      // Unregister any stale dev service worker and clear its cached Vite modules
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister());
+      });
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          keys.filter((k) => k.startsWith('porulalar-pwa')).forEach((k) => caches.delete(k));
+        });
+      }
+    }
   });
 }

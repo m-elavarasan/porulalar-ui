@@ -28,6 +28,7 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
   const [nextDueDate, setNextDueDate] = useState('');
   const [processingFee, setProcessingFee] = useState('');
   const [editingEmiId, setEditingEmiId] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [autoPay, setAutoPay] = useState(false);
   const [autoPaySourceId, setAutoPaySourceId] = useState('');
 
@@ -37,8 +38,14 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
   const activeEmis = emis.filter(e => e.status === 'Active');
   const completedEmis = emis.filter(e => e.status === 'Completed');
 
-  const totalEmiMonthly = activeEmis.reduce((sum, e) => sum + e.emiAmount, 0);
-  const totalOutstanding = activeEmis.reduce((sum, e) => sum + (e.emiAmount * Math.max(0, e.totalMonths - e.monthsPaid)), 0);
+  const getTotalMonths = (e: EMI) => Number(e.totalMonths ?? e.totalEMIs ?? 0);
+  const getMonthsPaid = (e: EMI) => Number(e.monthsPaid ?? e.paidEMIs ?? 0);
+
+  const totalEmiMonthly = activeEmis.reduce((sum, e) => sum + (e.emiAmount || 0), 0);
+  const totalOutstanding = activeEmis.reduce(
+    (sum, e) => sum + ((e.emiAmount || 0) * Math.max(0, getTotalMonths(e) - getMonthsPaid(e))),
+    0
+  );
 
   
   const handleEditEmi = (emi: EMI) => {
@@ -246,10 +253,6 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
               <input type="number" step="0.01" required min="1" value={emiAmount} onChange={e => setEmiAmount(e.target.value)} placeholder="e.g. 15000" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">Processing Fee (₹)</label>
-              <input type="number" step="0.01" min="0" value={processingFee} onChange={e => setProcessingFee(e.target.value)} placeholder="e.g. 500" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
-            </div>
-            <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Total Tenure (Months)</label>
               <input type="number" required min="1" value={totalMonths} onChange={e => setTotalMonths(e.target.value)} placeholder="e.g. 9" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
             </div>
@@ -258,14 +261,33 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
               <input type="number" required min="0" value={monthsPaid} onChange={e => setMonthsPaid(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">Start Date</label>
-              <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
-            </div>
-            <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Next Due Date</label>
               <input type="date" required value={nextDueDate} onChange={e => setNextDueDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
             </div>
           </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+            >
+              {showAdvanced ? '− Hide Advanced Options' : '+ Advanced Options (Processing Fee, Start Date)'}
+            </button>
+          </div>
+
+          {showAdvanced && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Processing Fee (₹)</label>
+                <input type="number" step="0.01" min="0" value={processingFee} onChange={e => setProcessingFee(e.target.value)} placeholder="e.g. 500" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 mb-1">Start Date</label>
+                <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-slate-500/20" />
+              </div>
+            </div>
+          )}
           <div className="flex flex-col md:flex-row md:items-center justify-between pt-4 border-t border-slate-100 gap-4">
             <div className="flex items-center gap-4 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 flex-1">
               <div className="flex items-center gap-2">
@@ -313,8 +335,10 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
         ) : (
           emis.map(emi => {
             const isExpanded = expandedEmiId === emi.id;
-            const progress = emi.totalMonths > 0 ? (emi.monthsPaid / emi.totalMonths) * 100 : 0;
-            const outstanding = emi.emiAmount * Math.max(0, emi.totalMonths - emi.monthsPaid);
+            const totalM = getTotalMonths(emi);
+            const paidM = getMonthsPaid(emi);
+            const progress = totalM > 0 ? (paidM / totalM) * 100 : 0;
+            const outstanding = (emi.emiAmount || 0) * Math.max(0, totalM - paidM);
 
             return (
               <div key={emi.id} className={`bg-white rounded-2xl border ${emi.status === 'Completed' ? 'border-emerald-100 bg-emerald-50/30' : 'border-slate-200'} p-5 shadow-xs transition-all hover:shadow-md`}>
@@ -366,8 +390,8 @@ export default function EMIsPanel({ userId, emis, banks, cards, onRefreshData }:
                 {/* Progress Bar */}
                 <div className="mt-5">
                   <div className="flex justify-between text-xs font-bold text-slate-500 mb-1.5">
-                    <span>{emi.monthsPaid} Months Paid</span>
-                    <span>{emi.totalMonths} Total Months</span>
+                    <span>{paidM} Months Paid</span>
+                    <span>{totalM} Total Months</span>
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                     <div 

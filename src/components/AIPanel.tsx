@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Send, Bot, Sparkles, User, ShieldAlert, Check, X, RefreshCw, Mail, Calendar, TrendingUp } from 'lucide-react';
 import { GmailDraft } from '../services/googleService';
 import { useDialog } from './DialogProvider';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 interface Message {
   id: string;
@@ -29,6 +29,7 @@ interface AIPanelProps {
   assets: any[];
   goals: any[];
   budgets: any[];
+  cfoContext?: any;
 }
 
 export default function AIPanel({
@@ -43,13 +44,15 @@ export default function AIPanel({
   assets,
   goals,
   budgets,
+  cfoContext,
 }: AIPanelProps) {
   const { showAlert } = useDialog();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       sender: 'ai',
-      text: "Hello! I am Porulalar AI, your Personal Wealth Decision Advisor. I use your mathematically verified financial data to help you evaluate opportunities, project goals, and make smarter money moves. Try asking:\n• Where should my next ₹50,000 go?\n• Should I prepay my loan or invest in mutual funds?\n• Am I on track for my goals?\n• What is my biggest financial risk right now?",
+      text: "Hello! I am Porulalar AI, your Personal Wealth Decision Advisor. I use your mathematically verified financial data to help you evaluate opportunities, project goals, and make smarter money moves. Try asking:\nâ€¢ Where should my next â‚¹50,000 go?\nâ€¢ Should I prepay my loan or invest in mutual funds?\nâ€¢ Am I on track for my goals?\nâ€¢ What is my biggest financial risk right now?",
     },
   ]);
   const [inputText, setInputText] = useState('');
@@ -58,6 +61,14 @@ export default function AIPanel({
   const [syncingGmail, setSyncingGmail] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'gmail'>('chat');
   const [gmailSubTab, setGmailSubTab] = useState<'auto' | 'paste'>('auto');
+
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q && q.trim()) {
+      setSearchParams({}, { replace: true });
+      handleSendMessage(undefined, q.trim());
+    }
+  }, [searchParams]);
   const [manualSnippet, setManualSnippet] = useState('');
   const [manualDate, setManualDate] = useState(new Date().toISOString().split('T')[0]);
   const [isParsingManual, setIsParsingManual] = useState(false);
@@ -91,19 +102,19 @@ export default function AIPanel({
     }
   }, [activeTab, googleLinked]);
 
-  const handleSendMessage = async (e?: React.FormEvent) => {
+  const handleSendMessage = async (e?: React.FormEvent, overrideText?: string) => {
     if (e) e.preventDefault();
-    if (!inputText.trim()) return;
+    const messageToSend = (overrideText ?? inputText).trim();
+    if (!messageToSend) return;
 
     const userMsg: Message = {
       id: Date.now().toString(),
       sender: 'user',
-      text: inputText,
+      text: messageToSend,
     };
 
     setMessages((prev) => [...prev, userMsg]);
-    const messageToSend = inputText;
-    setInputText('');
+    if (!overrideText) setInputText('');
     setLoading(true);
 
     try {
@@ -116,6 +127,7 @@ export default function AIPanel({
         investments: investments.map(i => ({ name: i.investmentName, value: i.currentValue, type: i.investmentType })),
         budgets,
         goals,
+        ...(cfoContext || {}),
       };
 
       const data = await aiService.sendMessage(messageToSend, context);
@@ -316,7 +328,7 @@ export default function AIPanel({
       // Update message state to show completion
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === msgId ? { ...m, text: `${m.text} (✅ Action confirmed and successfully logged in the system!)`, actionProposal: undefined } : m
+          m.id === msgId ? { ...m, text: `${m.text} (âœ… Action confirmed and successfully logged in the system!)`, actionProposal: undefined } : m
         )
       );
 
@@ -384,22 +396,22 @@ export default function AIPanel({
       const demoMessages = [
         {
           id: 'demo_1',
-          snippet: "Your HDFC Credit Card xx9876 has been swiped for ₹2,450.00 at STARBUCKS COFFEE on 2026-06-25. Balance: ₹43,210.00.",
+          snippet: "Your HDFC Credit Card xx9876 has been swiped for â‚¹2,450.00 at STARBUCKS COFFEE on 2026-06-25. Balance: â‚¹43,210.00.",
           date: '2026-06-25',
         },
         {
           id: 'demo_2',
-          snippet: "Dear Customer, ₹45,000.00 has been credited to your ICICI Bank account xx123 towards June Salary on 2026-06-24.",
+          snippet: "Dear Customer, â‚¹45,000.00 has been credited to your ICICI Bank account xx123 towards June Salary on 2026-06-24.",
           date: '2026-06-24',
         },
         {
           id: 'demo_3',
-          snippet: "SBI Alert: Your a/c no. xx567 is debited by ₹350.00 on 2026-06-23 towards SWIGGY. UPI Ref no 61827394.",
+          snippet: "SBI Alert: Your a/c no. xx567 is debited by â‚¹350.00 on 2026-06-23 towards SWIGGY. UPI Ref no 61827394.",
           date: '2026-06-23',
         },
         {
           id: 'demo_4',
-          snippet: "HPCL PETROLEUM ALERT: ₹1,500.00 paid for fuel using HDFC Bank Debit Card xx345 on 2026-06-22.",
+          snippet: "HPCL PETROLEUM ALERT: â‚¹1,500.00 paid for fuel using HDFC Bank Debit Card xx345 on 2026-06-22.",
           date: '2026-06-22',
         }
       ];
@@ -455,38 +467,8 @@ export default function AIPanel({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden h-[600px] flex flex-col" id="ai-manager-panel">
-      {/* Header Tabs */}
-      <div className="flex bg-slate-50 border-b border-slate-100 p-2">
-        <button
-          onClick={() => setActiveTab('chat')}
-          className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg flex items-center justify-center gap-2 transition-all ${
-            activeTab === 'chat'
-              ? 'bg-white text-indigo-600 shadow-xs border border-slate-100'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-          id="tab-ai-chat"
-        >
-          <Sparkles className="h-4 w-4" />
-          AI Financial Advisor
-        </button>
-        <button
-          onClick={() => setActiveTab('gmail')}
-          className={`flex-1 py-2 px-3 text-sm font-medium rounded-lg flex items-center justify-center gap-2 transition-all ${
-            activeTab === 'gmail'
-              ? 'bg-white text-indigo-600 shadow-xs border border-slate-100'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-          id="tab-gmail-sync"
-        >
-          <Mail className="h-4 w-4" />
-          Gmail Transaction Sync
-        </button>
-      </div>
-
-      {activeTab === 'chat' ? (
-        <>
-          {/* Chat Messages */}
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden h-[620px] flex flex-col" id="ai-manager-panel">
+      {/* Chat Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
             {messages.map((msg) => (
               <div
@@ -566,6 +548,26 @@ export default function AIPanel({
             )}
           </div>
 
+          {/* 1-Click CFO Quick Prompts */}
+          <div className="px-3 pt-2.5 pb-1.5 border-t border-slate-100 bg-white flex flex-wrap gap-1.5">
+            {[
+              'Where should my next ₹10,000 go?',
+              'Should I bid my Chit or wait?',
+              'What is my biggest financial risk?',
+              'Summarize my Monthly Split & cards',
+            ].map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => handleSendMessage(undefined, prompt)}
+                disabled={loading}
+                className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 text-[11px] font-semibold text-slate-600 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
           {/* Input Form */}
           <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-100 flex gap-2 bg-white">
             <input
@@ -583,191 +585,6 @@ export default function AIPanel({
               <Send className="h-5 w-5" />
             </button>
           </form>
-        </>
-      ) : (
-        /* Gmail Sync tab */
-        <div className="flex-1 flex flex-col overflow-hidden bg-slate-50/50">
-          {/* Sub-tabs header */}
-          <div className="flex border-b border-slate-100 bg-white p-1 gap-1">
-            <button
-              onClick={() => setGmailSubTab('auto')}
-              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                gmailSubTab === 'auto'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-500 hover:bg-slate-50'
-              }`}
-            >
-              Google Inbox / Demo Scan
-            </button>
-            <button
-              onClick={() => setGmailSubTab('paste')}
-              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                gmailSubTab === 'paste'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-500 hover:bg-slate-50'
-              }`}
-            >
-              Paste Alert or Statement
-            </button>
-          </div>
-
-          {gmailSubTab === 'auto' ? (
-            <div className="p-4 border-b border-slate-100 bg-white space-y-3">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-800">Scan Bank Alerts from Gmail</h3>
-                  <p className="text-[11px] text-slate-500">Retrieves transaction emails, parses them with AI, and creates ready-to-log drafts.</p>
-                </div>
-                {googleLinked && (
-                  <button
-                    onClick={handleSyncGmail}
-                    disabled={syncingGmail}
-                    className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-xs shrink-0"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${syncingGmail ? 'animate-spin' : ''}`} />
-                    {syncingGmail ? 'Scanning...' : 'Scan Gmail'}
-                  </button>
-                )}
-              </div>
-
-              {!googleLinked && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="space-y-0.5 text-left">
-                    <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <ShieldAlert className="h-4 w-4 text-amber-500" />
-                      Gmail API Authorization Required
-                    </div>
-                    <p className="text-[10px] text-slate-500">Link your Google Account in the settings configuration panel to sync actual emails. Or, click below to try our Offline Simulator!</p>
-                  </div>
-                  <button
-                    onClick={handleLoadDemoEmails}
-                    disabled={syncingGmail}
-                    className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all shrink-0 border border-indigo-200/50"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${syncingGmail ? 'animate-spin' : ''}`} />
-                    {syncingGmail ? 'Simulating...' : 'Try Demo Alerts'}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <form onSubmit={handleParseManualSnippet} className="p-4 border-b border-slate-100 bg-white space-y-3">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">Paste Bank SMS or Statement</h3>
-                <p className="text-[11px] text-slate-500">Paste any transaction SMS, receipt snippet, or statement line. Our AI will instantly parse it.</p>
-              </div>
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <textarea
-                    rows={2}
-                    value={manualSnippet}
-                    onChange={(e) => setManualSnippet(e.target.value)}
-                    placeholder="e.g. Your Credit Card xx4321 was swiped for ₹1,299 at Netflix on 2026-06-25."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-hidden focus:bg-white focus:ring-1 focus:ring-indigo-500 transition-all resize-none"
-                    required
-                  />
-                </div>
-                <div className="w-28 shrink-0 flex flex-col justify-between gap-1">
-                  <input
-                    type="date"
-                    value={manualDate}
-                    onChange={(e) => setManualDate(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[10px] text-slate-700 font-semibold focus:ring-1 focus:ring-indigo-500 outline-hidden"
-                    required
-                  />
-                  <button
-                    type="submit"
-                    disabled={isParsingManual || !manualSnippet.trim()}
-                    className="w-full h-8 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 text-white text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 transition-all"
-                  >
-                    {isParsingManual ? (
-                      <RefreshCw className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3 w-3" />
-                    )}
-                    AI Parse
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-
-          {/* Consolidated Draft List */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {gmailDrafts.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
-                <Mail className="h-10 w-10 text-slate-300 mb-2" />
-                {syncingGmail ? (
-                  <p className="text-sm">AI extracting information from alerts...</p>
-                ) : (
-                  <>
-                    <p className="text-sm font-medium text-slate-600">No imported drafts queue</p>
-                    <p className="text-xs max-w-xs mt-1">Scan your Google inbox, load demo alerts, or paste statement strings above to create transaction proposals.</p>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Parsed Proposals Queue ({gmailDrafts.length})</span>
-                  <button
-                    onClick={() => setGmailDrafts([])}
-                    className="text-[10px] font-bold text-rose-500 hover:text-rose-600"
-                  >
-                    Clear All
-                  </button>
-                </div>
-
-                {gmailDrafts.map((draft) => (
-                  <div key={draft.id} className="bg-white border border-slate-100 shadow-xs rounded-xl p-3.5 space-y-3 flex flex-col transition-all hover:border-slate-200">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="text-[10px] text-slate-400 font-mono font-bold uppercase">{draft.date}</div>
-                        <div className="text-xs text-slate-600 bg-slate-50 border border-slate-100 p-2 rounded-lg mt-1 select-none italic">
-                          "{draft.snippet}"
-                        </div>
-                      </div>
-                    </div>
-
-                    {draft.parsed && draft.parsed.amount > 0 ? (
-                      <div className="bg-indigo-50/50 border border-indigo-100 rounded-lg p-3 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                            draft.parsed.type === 'expense' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
-                          }`}>
-                            {draft.parsed.type}
-                          </span>
-                          <div className="font-bold text-xs text-slate-800 mt-1 truncate">
-                            {draft.parsed.description}
-                          </div>
-                          <div className="text-[10px] text-slate-500">
-                            {draft.parsed.category} &bull; {draft.parsed.subCategory || 'UPI'}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-slate-900 text-sm">
-                            ₹{Number(draft.parsed.amount).toLocaleString('en-IN')}
-                          </div>
-                          <button
-                            onClick={() => handleAddGmailDraft(draft.id, draft.parsed, draft.date)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-md mt-2 flex items-center gap-1 transition-all ml-auto cursor-pointer"
-                          >
-                            <Check className="h-3 w-3" /> Log Draft
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-[10px] text-slate-400 italic">
-                        No financial transaction parsed in this snippet. Make sure it has a clear amount.
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

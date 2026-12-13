@@ -1,47 +1,39 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { useAuth } from '../../App';
-import { v2Service } from '../../services/v2Service';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  WealthOverviewData,
-  Recommendation,
-  FinancialSnapshot,
-  FinancialHealthReport,
-  GoalProjectionSummary
-} from '../../types';
-import {
-  PiggyBank,
-  Activity,
-  Building2,
-  CreditCard,
-  ArrowUpRight,
   Sparkles,
   TrendingUp,
-  ShieldAlert,
+  Building2,
+  CreditCard,
+  Coins,
   PlusCircle,
-  Clock,
-  Landmark,
-  ShieldCheck,
-  ChevronRight,
-  Scale,
-  Zap,
+  Table2,
+  ArrowUpRight,
+  ArrowDownRight,
   Target,
+  ShieldCheck,
   RefreshCw,
-  Send
+  Check,
+  X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { WealthRecommendationsCard } from '../../components/WealthRecommendationsCard';
-import { GoalProjectionCard } from '../../components/GoalProjectionCard';
-import { DecisionEngineCard } from '../../components/DecisionEngineCard';
-import { MetricCard } from '../../components/MetricCard';
+import { useAuth } from '../../App';
+import { v2Service } from '../../services/v2Service';
+import { porulalarStore } from '../../lib/store';
+import { PersonalCFOBriefing } from '../../components/PersonalCFOBriefing';
+import { DueThisWeekCard } from '../../components/DueThisWeekCard';
 import { QuickActionModal } from '../../components/QuickActionModal';
 import AdminPage from '../admin/AdminPage';
+import type { Bank, Card, Chit, EMI, Goal, Investment, Loan, Recommendation, WealthOverviewData } from '../../types';
+
+const formatINR = (val: number) => `₹${Math.round(val).toLocaleString('en-IN')}`;
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const roleLower = (user?.role || '').toLowerCase();
-  const isSuperAdmin = roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+  const isSuperAdmin =
+    roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
 
   if (isSuperAdmin) {
     return <AdminPage />;
@@ -50,16 +42,24 @@ export default function DashboardPage() {
   const [wealthData, setWealthData] = useState<WealthOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [isQuickActionOpen, setIsQuickActionOpen] = useState(false);
-  const [quickAiInput, setQuickAiInput] = useState('');
-  const [prefillSim, setPrefillSim] = useState<any>(null);
+
+  const [banks, setBanks] = useState<Bank[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [chits, setChits] = useState<Chit[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [emis, setEmis] = useState<EMI[]>([]);
+  const [investments, setInvestments] = useState<Investment[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
 
   const fetchOverview = async () => {
     try {
       setLoading(true);
       const data = await v2Service.getWealthOverview();
       setWealthData(data);
+      setRecommendations(data?.recommendations || []);
     } catch (err) {
-      console.error('Failed to load wealth overview:', err);
+      console.error('Error loading wealth overview:', err);
     } finally {
       setLoading(false);
     }
@@ -67,293 +67,381 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchOverview();
+    const unsubs = [
+      porulalarStore.subscribe('banks', setBanks),
+      porulalarStore.subscribe('cards', setCards),
+      porulalarStore.subscribe('chits', setChits),
+      porulalarStore.subscribe('loans', setLoans),
+      porulalarStore.subscribe('emis', setEmis),
+      porulalarStore.subscribe('investments', setInvestments),
+      porulalarStore.subscribe('goals', setGoals),
+    ];
+    return () => unsubs.forEach((u) => u());
   }, []);
 
-  const snapshot: FinancialSnapshot = wealthData?.snapshot || {
-    netWorth: 0,
-    liquidCash: 0,
-    investmentsValue: 0,
-    assetsValue: 0,
-    totalAssets: 0,
-    totalLiabilities: 0,
-    activeLoansTotal: 0,
-    activeCardsOutstanding: 0,
-    activeEmisOutstanding: 0,
-    monthlyIncome: 0,
-    monthlyFixedObligations: 0,
-    monthlyFreeCashFlow: 0,
-    emergencyBufferRequired: 0,
-    emergencyBufferActual: 0,
-    investableCapital: 0,
-    cashRunwayMonths: 0,
-    debtToIncomeRatio: 0,
-    savingsRatePercentage: 0,
-    netWorthGrowthPct: 0
-  };
-
-  const health: FinancialHealthReport = wealthData?.health || {
-    overallScore: 80,
-    overallRating: 'Good',
-    headline: 'Stable Financial Base',
-    summaryDiagnosis: 'Your financial foundation is healthy with active opportunities for wealth acceleration.',
-    dimensions: [],
-    keyRiskCount: 0,
-    keyOppCount: 0
-  };
-
-  const goalsSummary: GoalProjectionSummary = wealthData?.goals || {
-    goals: [],
-    totalTargetAmount: 0,
-    totalCurrentAmount: 0,
-    totalMonthlySip: 0,
-    onTrackCount: 0,
-    atRiskCount: 0,
-    offTrackCount: 0,
-    achievedCount: 0
-  };
-
-  const recommendations: Recommendation[] = wealthData?.recommendations || [];
-  const userName = user?.email?.split('@')[0] || 'User';
-
-  const handleSimulate = (rec: Recommendation) => {
-    if (rec.type === 'DEBT_OPTIMIZATION') {
-      setPrefillSim({
-        surplusAmount: rec.impactAmount || 100000,
-        loanInterestRate: 11.5,
-        loanPrincipalLeft: snapshot.activeLoansTotal
-      });
+  const handleRecAction = async (id: string, status: 'DISMISSED' | 'COMPLETED') => {
+    setRecommendations((prev) => prev.filter((r) => r.id !== id));
+    try {
+      await v2Service.updateRecommendationStatus(id, status);
+    } catch {
+      // ignore
     }
-    // Scroll smoothly to decision simulator
-    const el = document.getElementById('decision-simulator-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const handleQuickAiSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickAiInput.trim()) return;
-    navigate(`/ai?q=${encodeURIComponent(quickAiInput)}`);
   };
 
   const handleSelectQuickAction = (actionType: string) => {
     switch (actionType) {
-      case 'RECORD_INCOME': navigate('/income'); break;
-      case 'ADD_INVESTMENT': navigate('/investments'); break;
-      case 'PAY_CC_BILL': navigate('/cards'); break;
-      case 'PAY_EMI': navigate('/emis'); break;
-      case 'TRANSFER_MONEY': navigate('/banks'); break;
-      case 'ADD_ASSET': navigate('/assets'); break;
-      default: navigate('/investments');
+      case 'RECORD_INCOME':
+        navigate('/income');
+        break;
+      case 'ADD_INVESTMENT':
+        navigate('/investments');
+        break;
+      case 'PAY_CC_BILL':
+        navigate('/cards');
+        break;
+      case 'PAY_EMI':
+        navigate('/emis');
+        break;
+      case 'TRANSFER_MONEY':
+        navigate('/banks');
+        break;
+      case 'ADD_ASSET':
+        navigate('/goals');
+        break;
+      default:
+        navigate('/monthly-split');
     }
   };
 
+  const snap = wealthData?.snapshot;
+  const health = wealthData?.health;
+
+  const totalLiquid = banks.reduce((s, b) => s + (b.currentBalance || 0), 0) || snap?.liquidBankCash || 0;
+  const activeChits = chits.filter((c) => c.status === 'Active');
+  const chitPaidTotal = activeChits.reduce((s, c) => s + (c.amountPaidTillDate || 0), 0);
+  const totalInvValue =
+    investments.reduce((s, i) => s + (i.currentValue || 0), 0) || snap?.totalInvestments || 0;
+  const monthlySip = investments.reduce((s, i) => s + (i.monthlyContribution || 0), 0);
+  const cardDues = cards
+    .filter((c) => c.cardType === 'Credit' && c.status === 'Active')
+    .reduce((s, c) => s + (c.statementBalance ?? c.currentOutstanding ?? 0), 0);
+  const loanOutstanding = loans
+    .filter((l) => l.status === 'Active')
+    .reduce((s, l) => s + (l.principalOutstanding || 0), 0);
+
+  const monthlyIncome = snap?.monthlyIncome || 0;
+  const monthlyOutflow = (snap?.monthlyExpenses || 0) + (snap?.monthlyEmis || 0);
+  const safeToSpend = Math.max(0, monthlyIncome - monthlyOutflow);
+  const spendRatio = monthlyIncome > 0 ? Math.min(100, Math.round((monthlyOutflow / monthlyIncome) * 100)) : 0;
+
+  const score = health?.overallScore ?? 0;
+  const userName = user?.email?.split('@')[0] || 'CFO';
+
   return (
-    <div className="space-y-6 pb-24 select-none px-1">
-      {/* ── 1. WEALTH POSITION HERO HEADER ── */}
-      <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl relative overflow-hidden space-y-6 border border-slate-800">
-        <div className="absolute -top-16 -right-16 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium">
-                Decision Engine Dashboard for <strong className="text-white capitalize font-bold">{userName}</strong>
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] border border-emerald-400/30">
-                Wealth Engine Live
-              </span>
-            </div>
-
+    <div className="space-y-5">
+      {/* ── ROW 1: LIGHT MINIMALIST HERO + HEALTH GAUGE ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 v2-card rounded-2xl p-6 flex flex-col justify-between gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest block">Total Net Worth</span>
-              <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight mt-1">
-                ₹{snapshot.netWorth.toLocaleString('en-IN')}<span className="text-xl text-slate-400 font-semibold">.00</span>
-              </h1>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-              {snapshot.netWorthGrowthPct !== 0 && (
-                <span className={`inline-flex items-center gap-1 font-extrabold px-3 py-1 rounded-xl border ${
-                  snapshot.netWorthGrowthPct >= 0 ? 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30' : 'text-rose-300 bg-rose-500/15 border-rose-400/30'
-                }`}>
-                  <TrendingUp size={14} /> {snapshot.netWorthGrowthPct >= 0 ? '+' : ''}{snapshot.netWorthGrowthPct.toFixed(1)}% Velocity
-                </span>
-              )}
-              <span className="text-slate-300">
-                Investable Surplus: <strong className="text-emerald-400 font-extrabold">₹{snapshot.investableCapital.toLocaleString('en-IN')}</strong>
-              </span>
-              <span className="text-slate-300">
-                Total Debt Drag: <strong className="text-rose-300 font-extrabold">₹{snapshot.totalLiabilities.toLocaleString('en-IN')}</strong>
-              </span>
-              <span className="text-slate-300">
-                Runway: <strong className="text-sky-300 font-extrabold">{snapshot.cashRunwayMonths} Months</strong>
-              </span>
-            </div>
-          </div>
-
-          {/* Health Score Gauge & Action */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 border-t lg:border-t-0 lg:border-l border-white/10 pt-5 lg:pt-0 lg:pl-8">
-            <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex items-center gap-4 backdrop-blur-md">
-              <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
-                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                  <path
-                    className="text-white/10"
-                    strokeWidth="3.5"
-                    stroke="currentColor"
-                    fill="none"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                  <path
-                    className={health.overallScore >= 75 ? 'text-emerald-400' : health.overallScore >= 50 ? 'text-amber-400' : 'text-rose-400'}
-                    strokeDasharray={`${health.overallScore}, 100`}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    stroke="currentColor"
-                    fill="none"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                </svg>
-                <span className="absolute font-black text-sm text-white">{health.overallScore}</span>
-              </div>
-              <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Financial Health</span>
-                <span className="text-xs font-black text-emerald-300 block">{health.overallRating} Grade</span>
-                <span className="text-[10px] text-slate-400 font-medium">{health.headline}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setIsQuickActionOpen(true)}
-              className="px-5 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow-lg transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-95"
-            >
-              <PlusCircle size={18} />
-              <span>Quick Action</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 2. ASK PORULALAR COPILOT QUERY ENTRY BAR ── */}
-      <div className="saas-card p-3 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
-          <Sparkles size={16} />
-        </div>
-        <form onSubmit={handleQuickAiSubmit} className="flex-1 flex items-center gap-2">
-          <input
-            type="text"
-            value={quickAiInput}
-            onChange={(e) => setQuickAiInput(e.target.value)}
-            placeholder="Ask Porulalar (e.g. 'Should I invest ₹50k or prepay my loan?', 'Why is my wealth growth slow?')..."
-            className="w-full text-xs sm:text-sm font-medium text-slate-900 bg-transparent focus:outline-hidden placeholder:text-slate-400"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
-          >
-            <span>Ask</span>
-            <ArrowUpRight size={14} />
-          </button>
-        </form>
-      </div>
-
-      {/* ── 3. STRUCTURED WEALTH OPPORTUNITIES & RISKS ── */}
-      <WealthRecommendationsCard
-        recommendations={recommendations}
-        onSimulate={handleSimulate}
-        onRefresh={fetchOverview}
-      />
-
-      {/* ── 4. MULTI-DIMENSIONAL HEALTH DIAGNOSIS ── */}
-      <div className="saas-card p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">
-              <ShieldCheck size={16} />
-            </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900">Financial Health Diagnosis</h2>
-              <span className="text-[11px] text-slate-500 font-medium">{health.summaryDiagnosis}</span>
-            </div>
-          </div>
-          <button onClick={fetchOverview} className="p-2 text-slate-400 hover:text-slate-700 cursor-pointer">
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {health.dimensions.map((dim) => (
-            <div key={dim.name} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className="font-bold text-slate-700">{dim.name}</span>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white border border-slate-200">
-                  {dim.rating}
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <span>
+                  Overview for <strong className="text-slate-900 capitalize">{userName}</strong>
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full bg-emerald-500 rounded-full"
-                  style={{ width: `${dim.score}%` }}
+              <div className="mt-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                Total Net Worth
+              </div>
+              <div className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-1 tabular-nums">
+                {formatINR(snap?.netWorth || 0)}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={fetchOverview}
+                className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 cursor-pointer transition-colors"
+                title="Refresh Wealth Engine"
+              >
+                <RefreshCw size={15} className={loading ? 'animate-spin text-emerald-600' : ''} />
+              </button>
+              <button
+                onClick={() => navigate('/monthly-split')}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Table2 size={14} className="text-emerald-600" />
+                <span>Monthly Split</span>
+              </button>
+              <button
+                onClick={() => setIsQuickActionOpen(true)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <PlusCircle size={14} />
+                <span>Quick Action</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Monthly Cashflow Runway */}
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-4 tabular-nums">
+                <span className="flex items-center gap-1 text-emerald-700 font-bold">
+                  <ArrowDownRight size={14} /> Inflow: {formatINR(monthlyIncome)}
+                </span>
+                <span className="flex items-center gap-1 text-rose-600 font-bold">
+                  <ArrowUpRight size={14} /> Outflow: {formatINR(monthlyOutflow)}
+                </span>
+              </div>
+              <span className="text-xs font-bold text-slate-900 tabular-nums">
+                Safe-to-Spend: <span className="text-emerald-700">{formatINR(safeToSpend)}</span>
+              </span>
+            </div>
+            <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  spendRatio > 85 ? 'bg-rose-500' : spendRatio > 65 ? 'bg-amber-500' : 'bg-emerald-600'
+                }`}
+                style={{ width: `${spendRatio}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Financial Health Card */}
+        <div className="v2-card rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Financial Health
+            </span>
+            <ShieldCheck size={16} className="text-emerald-600" />
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative h-20 w-20 shrink-0 flex items-center justify-center">
+              <svg className="h-20 w-20 -rotate-90" viewBox="0 0 36 36">
+                <path
+                  className="text-slate-100"
+                  strokeWidth="3.5"
+                  stroke="currentColor"
+                  fill="none"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                 />
+                <path
+                  className="text-emerald-600"
+                  strokeDasharray={`${score}, 100`}
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  stroke="currentColor"
+                  fill="none"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                />
+              </svg>
+              <span className="absolute text-xl font-black text-slate-900 tabular-nums">{score}</span>
+            </div>
+
+            <div className="space-y-1">
+              <div className="text-sm font-extrabold text-emerald-700">
+                {health?.overallRating || 'Analyzing'}
               </div>
-              <p className="text-[11px] text-slate-500 leading-snug pt-1">
-                {dim.diagnosis}
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {health?.headline || 'Computing emergency runway & debt ratios.'}
               </p>
             </div>
-          ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 text-xs tabular-nums">
+            <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Liquid Runway</div>
+              <div className="text-sm font-extrabold text-slate-900 mt-0.5">
+                {snap?.monthlyExpenses ? `${(totalLiquid / snap.monthlyExpenses).toFixed(1)} mos` : '—'}
+              </div>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Monthly SIP</div>
+              <div className="text-sm font-extrabold text-emerald-700 mt-0.5">{formatINR(monthlySip)}</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* ── 5. GOAL TRAJECTORY MATRIX ── */}
-      <GoalProjectionCard summary={goalsSummary} />
+      {/* ── ROW 2: DUE IN NEXT 7 DAYS CHECKLIST ── */}
+      <DueThisWeekCard
+        userId={user?.uid || ''}
+        cards={cards}
+        loans={loans}
+        emis={emis}
+        chits={chits}
+        banks={banks}
+      />
 
-      {/* ── 6. INTERACTIVE DECISION SIMULATOR ── */}
-      <div id="decision-simulator-section">
-        <DecisionEngineCard
-          snapshot={snapshot}
-          prefillDebtVsInvest={prefillSim}
-        />
+      {/* ── ROW 3: DAILY PERSONAL CFO BRIEFING ── */}
+      <PersonalCFOBriefing wealthData={wealthData} />
+
+      {/* ── ROW 3: 4-COLUMN WEALTH & OBLIGATIONS BENTO ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <button
+          onClick={() => navigate('/banks')}
+          className="v2-card rounded-2xl p-5 text-left hover:border-slate-300 transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span>Liquid Cash</span>
+            <Building2 size={15} className="text-slate-400 group-hover:text-emerald-600" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-2 tabular-nums">{formatINR(totalLiquid)}</div>
+          <div className="text-xs text-slate-500 mt-1 group-hover:text-emerald-700 transition-colors">
+            {banks.length} bank account{banks.length === 1 ? '' : 's'} →
+          </div>
+        </button>
+
+        <button
+          onClick={() => navigate('/chits')}
+          className="v2-card rounded-2xl p-5 text-left hover:border-slate-300 transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span>Chits Paid In</span>
+            <Coins size={15} className="text-slate-400 group-hover:text-amber-600" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-2 tabular-nums">{formatINR(chitPaidTotal)}</div>
+          <div className="text-xs text-slate-500 mt-1 group-hover:text-amber-700 transition-colors">
+            {activeChits.length} active chit{activeChits.length === 1 ? '' : 's'} →
+          </div>
+        </button>
+
+        <button
+          onClick={() => navigate('/investments')}
+          className="v2-card rounded-2xl p-5 text-left hover:border-slate-300 transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span>Investments</span>
+            <TrendingUp size={15} className="text-slate-400 group-hover:text-emerald-600" />
+          </div>
+          <div className="text-2xl font-black text-emerald-700 mt-2 tabular-nums">{formatINR(totalInvValue)}</div>
+          <div className="text-xs text-slate-500 mt-1 group-hover:text-emerald-700 transition-colors">
+            {investments.length} holding{investments.length === 1 ? '' : 's'} · SIP {formatINR(monthlySip)} →
+          </div>
+        </button>
+
+        <button
+          onClick={() => navigate('/cards')}
+          className="v2-card rounded-2xl p-5 text-left hover:border-slate-300 transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span>Cards & Loans</span>
+            <CreditCard size={15} className="text-slate-400 group-hover:text-rose-600" />
+          </div>
+          <div className="text-2xl font-black text-rose-600 mt-2 tabular-nums">
+            {formatINR(cardDues + loanOutstanding)}
+          </div>
+          <div className="text-xs text-slate-500 mt-1 group-hover:text-rose-600 transition-colors">
+            Cards {formatINR(cardDues)} · Loans {formatINR(loanOutstanding)} →
+          </div>
+        </button>
       </div>
 
-      {/* ── 7. SUPPORTING DATA SOURCES SUMMARY ── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">Supporting Data Portfolios</span>
+      {/* ── ROW 4: CFO RECOMMENDATIONS & GOALS RUNWAY ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="v2-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles size={15} className="text-emerald-600" />
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                CFO Action Queue
+              </h3>
+            </div>
+            <button
+              onClick={() => navigate('/ai-advisor')}
+              className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+            >
+              Ask CFO →
+            </button>
+          </div>
+
+          {recommendations.length === 0 ? (
+            <div className="text-xs text-slate-400 py-6 text-center bg-slate-50 rounded-xl border border-slate-100">
+              All clear — no urgent financial risks detected right now.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {recommendations.slice(0, 4).map((rec) => (
+                <div
+                  key={rec.id}
+                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-slate-900">{rec.title}</div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">{rec.description}</p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => handleRecAction(rec.id, 'COMPLETED')}
+                      className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer"
+                      title="Mark Done"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      onClick={() => handleRecAction(rec.id, 'DISMISSED')}
+                      className="p-1.5 rounded-lg bg-white hover:bg-slate-200 border border-slate-200 text-slate-500 cursor-pointer"
+                      title="Dismiss"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard
-            title="Liquid Cash"
-            value={snapshot.liquidCash}
-            subtitle="Checking & savings balance"
-            icon={<Building2 size={18} />}
-            onClick={() => navigate('/banks')}
-          />
-          <MetricCard
-            title="Investments"
-            value={snapshot.investmentsValue}
-            subtitle="Mutual Funds, Stocks, SIPs"
-            icon={<Landmark size={18} />}
-            onClick={() => navigate('/investments')}
-          />
-          <MetricCard
-            title="Total Debt"
-            value={snapshot.totalLiabilities}
-            subtitle="Loans, EMIs, & Credit Cards"
-            icon={<ShieldAlert size={18} />}
-            onClick={() => navigate('/loans')}
-          />
-          <MetricCard
-            title="Monthly Obligations"
-            value={snapshot.monthlyFixedObligations}
-            subtitle="Committed monthly burn"
-            icon={<Activity size={18} />}
-            onClick={() => navigate('/expenses')}
-          />
+
+        <div className="v2-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Target size={15} className="text-slate-700" />
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                Goals Runway
+              </h3>
+            </div>
+            <button
+              onClick={() => navigate('/goals')}
+              className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+            >
+              Manage Goals →
+            </button>
+          </div>
+
+          {goals.length === 0 ? (
+            <div className="text-xs text-slate-400 py-6 text-center bg-slate-50 rounded-xl border border-slate-100">
+              No goals added yet. Link a Chit maturity or SIP to a financial goal.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {goals.slice(0, 4).map((g) => {
+                const pct =
+                  g.targetAmount > 0 ? Math.min(100, Math.round(((g.currentAmount || 0) / g.targetAmount) * 100)) : 0;
+                return (
+                  <div key={g.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-slate-900">{g.goalName}</span>
+                      <span className="text-slate-500 tabular-nums">
+                        <strong className="text-emerald-700">{formatINR(g.currentAmount || 0)}</strong> /{' '}
+                        {formatINR(g.targetAmount || 0)} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-600 rounded-full"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Quick Action Modal */}
       <QuickActionModal
         isOpen={isQuickActionOpen}
         onClose={() => setIsQuickActionOpen(false)}

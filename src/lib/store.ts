@@ -331,12 +331,20 @@ class PorulalarStore {
     const path = COLLECTION_MAP[collectionName];
     if (!path) throw new Error(`Unknown collection ${collectionName}`);
 
-    await apiClient.put(`/api/${path}/${id}`, updates);
+    const existing = (this.cache[collectionName] || []).find((item) => item.id === id) || {};
+    const resolvedUpdates: Record<string, any> = { ...updates };
+    Object.entries(resolvedUpdates).forEach(([k, v]) => {
+      if (v && typeof v === 'object' && v.__type === 'increment') {
+        resolvedUpdates[k] = (Number(existing[k]) || 0) + Number(v.value || 0);
+      }
+    });
+
+    await apiClient.put(`/api/${path}/${id}`, resolvedUpdates);
 
     // Update cache
     if (this.cache[collectionName]) {
       this.cache[collectionName] = this.cache[collectionName].map(item => 
-        item.id === id ? { ...item, ...updates } : item
+        item.id === id ? { ...item, ...resolvedUpdates } : item
       );
       this.notify(collectionName);
     }
