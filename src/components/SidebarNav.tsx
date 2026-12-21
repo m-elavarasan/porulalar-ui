@@ -30,7 +30,7 @@ interface SidebarNavProps {
   onLogout: () => void;
 }
 
-const NAV_GROUPS = [
+export const NAV_GROUPS = [
   {
     label: 'Workspace',
     items: [
@@ -85,7 +85,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const navigate = useNavigate();
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-200 z-40">
+    <aside className="workspace-nav hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-200 z-40">
       {/* Brand */}
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
         <button
@@ -102,7 +102,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 CFO
               </span>
             </div>
-            <span className="text-[10px] text-slate-400 font-medium block">Personal Wealth OS</span>
+            <span className="text-[10px] text-slate-400 font-medium block">Personal finance</span>
           </div>
         </button>
       </div>
@@ -114,7 +114,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           className="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
         >
           <Plus size={14} />
-          <span>Quick Log Spend</span>
+          <span>Quick entry</span>
         </button>
         {onOpenOnboarding && (
           <button
@@ -122,7 +122,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <Wallet size={13} />
-            <span>Account & Mandate Setup</span>
+            <span>Account setup</span>
           </button>
         )}
       </div>
@@ -142,7 +142,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   (item.path !== '/dashboard' && location.pathname.startsWith(item.path));
                 return (
                   <button
-                    key={item.path}
+                    key={item.path} aria-current={active?'page':undefined}
                     onClick={() => navigate(item.path)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer ${
                       active

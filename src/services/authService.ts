@@ -2,62 +2,34 @@ import { apiClient } from '../lib/apiClient';
 import { porulalarStore } from '../lib/store';
 
 let activeRefreshPromise: Promise<any> | null = null;
-let lastRefreshSuccessTime = 0;
 
 export const authService = {
   initAuth: (
     onAuthSuccess?: (user: any, token: string) => void,
     onAuthFailure?: () => void
   ) => {
-    const cachedUserStr = localStorage.getItem('porulalar_user');
     const refreshToken = localStorage.getItem('porulalar_refresh_token');
-    const accessToken = localStorage.getItem('porulalar_access_token');
-
-    if (cachedUserStr && refreshToken) {
-      try {
-        const userObj = JSON.parse(cachedUserStr);
-        const now = Date.now();
-
-        // Skip network refresh if valid access token exists and was refreshed within last 5 mins
-        if (accessToken && now - lastRefreshSuccessTime < 300000) {
-          if (onAuthSuccess) onAuthSuccess(userObj, accessToken);
-          return () => {};
-        }
-
-        if (!activeRefreshPromise) {
-          activeRefreshPromise = apiClient.post<{ accessToken: string }>('/api/auth/refresh', { refreshToken });
-        }
-
-        activeRefreshPromise
-          .then(data => {
-            localStorage.setItem('porulalar_access_token', data.accessToken);
-            lastRefreshSuccessTime = Date.now();
-            if (onAuthSuccess) {
-              onAuthSuccess(userObj, data.accessToken);
-            }
-          })
-          .catch(err => {
-            console.error('Failed to auto refresh token on load:', err);
-            localStorage.removeItem('porulalar_user');
-            localStorage.removeItem('porulalar_refresh_token');
-            localStorage.removeItem('porulalar_access_token');
-            if (onAuthFailure) onAuthFailure();
-          })
-          .finally(() => {
-            activeRefreshPromise = null;
-          });
-      } catch {
-        if (onAuthFailure) onAuthFailure();
+    let alive = true;
+    if (!refreshToken) onAuthFailure?.();
+    else {
+      if (!activeRefreshPromise) {
+        activeRefreshPromise = apiClient.post<any>('/api/auth/refresh',{refreshToken}).finally(()=>{ activeRefreshPromise=null });
       }
-    } else {
-      if (onAuthFailure) onAuthFailure();
+      activeRefreshPromise.then(data=>{
+        if (!alive || refreshToken!==localStorage.getItem('porulalar_refresh_token')) return;
+        const user = {uid:data.user.id,email:data.user.email,role:data.user.role};
+        localStorage.setItem('porulalar_access_token',data.accessToken);
+        onAuthSuccess?.(user,data.accessToken);
+      }).catch(()=>{
+        if (!alive) return;
+        onAuthFailure?.();
+      });
     }
-
-    return () => {};
+    return ()=>{alive=false};
   },
 
-  backendLogin: async (email: string, password: string): Promise<{ user: any; accessToken: string }> => {
-    const data = await apiClient.post<any>('/api/auth/login', { email, password });
+  backendLogin: async (email: string, password: string, code?:string): Promise<{ user: any; accessToken: string }> => {
+    const data = await apiClient.post<any>('/api/auth/login', { email, password, code });
     localStorage.setItem('porulalar_access_token', data.accessToken);
     localStorage.setItem('porulalar_refresh_token', data.refreshToken);
     

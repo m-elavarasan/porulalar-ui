@@ -75,7 +75,7 @@ import {
 } from './pages';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { SidebarNav } from './components/SidebarNav';
-import { FinancialSimulatorsPanel } from './components/FinancialSimulatorsPanel';
+import { RecoveryForm } from './components/SecurityPanel';
 import { OnboardingWizardModal } from './components/OnboardingWizardModal';
 
 // Auth State Interfaces
@@ -103,14 +103,14 @@ export const useAuth = () => {
 function IndexRoute() {
   const { user } = useAuth();
   const roleLower = (user?.role || '').toLowerCase();
-  const isAdmin = roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+  const isAdmin = roleLower === 'superadmin';
   return <Navigate to={isAdmin ? "/admin" : "/dashboard"} replace />;
 }
 
 function DashboardRoute() {
   const { user } = useAuth();
   const roleLower = (user?.role || '').toLowerCase();
-  const isAdmin = roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+  const isAdmin = roleLower === 'superadmin';
   if (isAdmin) {
     return <AdminPage />;
   }
@@ -141,7 +141,10 @@ export default function App() {
 
   // Auth Submit credentials states
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [isSuperAdminPortal, setIsSuperAdminPortal] = useState(false);
+  const [recover,setRecover]=useState(false);
+  const [verify,setVerify]=useState(false);
+  const [code,setCode]=useState('');
+  const [restoring,setRestoring]=useState(true);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -149,21 +152,10 @@ export default function App() {
 
   const { showAlert } = useDialog();
 
-  // Load cached user profile from previous session if available
   useEffect(() => {
-    const cachedUser = localStorage.getItem('porulalar_user');
-    if (cachedUser) {
-      try {
-        const parsed = JSON.parse(cachedUser);
-        setUser(parsed);
-        setNeedsAuth(false);
-      } catch (e) {
-        console.error('Failed to parse cached user', e);
-      }
-    }
-
     const unsubscribe = initAuth(
       (currentUser, accessToken) => {
+        setRestoring(false);
         if (currentUser) {
           const userObj = currentUser as AuthUser;
           setUser(userObj);
@@ -179,10 +171,8 @@ export default function App() {
         }
       },
       () => {
-        const cachedUserObj = localStorage.getItem('porulalar_user');
-        if (!cachedUserObj) {
-          setNeedsAuth(true);
-        }
+        setRestoring(false);
+        setNeedsAuth(true);
       }
     );
     return () => unsubscribe();
@@ -197,12 +187,12 @@ export default function App() {
         if (!authEmail || !authPassword) {
           throw new Error('Email and Password are required');
         }
-        const result = await backendLogin(authEmail, authPassword);
+        const result = await backendLogin(authEmail.trim(), authPassword, code);
         setToken(result.accessToken);
         setUser(result.user);
         setNeedsAuth(false);
         const roleLower = (result.user?.role || '').toLowerCase();
-        if (roleLower.includes('admin')) {
+        if (roleLower === 'superadmin') {
           window.location.hash = '#/admin';
         }
       } else {
@@ -217,10 +207,11 @@ export default function App() {
         setUser(result.user);
         setNeedsAuth(false);
       }
+      setVerify(false);setCode('');setShowPassword(false);
       setAuthEmail('');
       setAuthPassword('');
     } catch (err: any) {
-      console.error('Auth error:', err);
+      if(err.code==='MFA_REQUIRED'){setVerify(true);setCode('');setShowPassword(false)}
       setAuthError(err.message || 'Authentication failed. Please check your credentials.');
     } finally {
       setIsLoggingIn(false);
@@ -236,6 +227,7 @@ export default function App() {
       // Always clear state regardless of API success
       setUser(null);
       setToken(null);
+      setVerify(false);setCode('');setShowPassword(false);
       setAuthEmail('');
       setAuthPassword('');
       setAuthError(null);
@@ -250,12 +242,14 @@ export default function App() {
     }
   };
 
+  if(restoring) return <div className="min-h-screen grid place-items-center" role="status">Opening your workspace…</div>;
+  if(recover) return <div id="auth-page" className="min-h-screen grid place-items-center p-4"><RecoveryForm onBack={()=>setRecover(false)}/></div>;
   const isSuperAdminRoute = window.location.hash.includes('admin-login');
 
   if (needsAuth) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center items-center p-6 select-none" id="auth-page">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm p-8 space-y-6 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 p-6 sm:p-9 space-y-6 text-center">
           <div className="mx-auto h-12 w-12 bg-slate-900 rounded-xl flex items-center justify-center text-white">
             {isSuperAdminRoute ? (
               <ShieldCheck className="h-6 w-6 text-purple-300" />
@@ -271,7 +265,7 @@ export default function App() {
             <p className="text-xs font-medium text-slate-500">
               {isSuperAdminRoute
                 ? 'Administrative portal for system metrics and user roles.'
-                : 'Sign in to your personal wealth & cashflow workspace.'}
+                : 'Track spending, plan payments and follow your net worth.'}
             </p>
           </div>
 
@@ -300,9 +294,11 @@ export default function App() {
 
             <form onSubmit={handleAuthSubmit} className="space-y-4 text-left">
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Email Address</label>
+                <label htmlFor="auth-email" className="block text-sm font-semibold text-slate-700 mb-1">Email address</label>
                 <input
                   type="email"
+                  id="auth-email"
+                  autoComplete="username"
                   required
                   placeholder="Enter your email"
                   value={authEmail}
@@ -312,12 +308,15 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Password</label>
+                <label htmlFor="auth-password" className="block text-sm font-semibold text-slate-700 mb-1">Password</label>
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
+                    id="auth-password"
+                    autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                    minLength={authMode === 'register' ? 8 : undefined}
                     required
-                    placeholder="••••••••"
+                    placeholder={authMode === 'register' ? 'At least 8 characters' : 'Enter your password'}
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     className="w-full h-11 pl-3.5 pr-11 rounded-xl text-sm font-medium"
@@ -333,6 +332,10 @@ export default function App() {
                 </div>
               </div>
 
+              {verify&&<label className="block text-sm font-semibold">Authenticator or recovery code
+                <input autoFocus required className="block mt-1 w-full h-11 px-3" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.trim())}/>
+                <small className="text-slate-500">A recovery code turns off two-factor sign-in.</small>
+              </label>}
               <button
                 type="submit"
                 disabled={isLoggingIn}
@@ -350,12 +353,15 @@ export default function App() {
               </button>
             </form>
 
+            {authMode==='login'&&<button type="button" className="text-sm font-semibold text-emerald-800" onClick={()=>{setVerify(false);setCode('');setAuthError(null);setAuthPassword('');setRecover(true)}}>Forgot password?</button>}
             {!isSuperAdminRoute && (
               <div className="pt-2 text-center text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode(authMode === 'login' ? 'register' : 'login');
+                    setVerify(false);setCode('');setAuthMode(authMode === 'login' ? 'register' : 'login');
+                    setShowPassword(false);
+                    setAuthPassword('');
                     setAuthError(null);
                   }}
                   className="text-emerald-700 hover:text-emerald-800 underline cursor-pointer"
@@ -405,7 +411,7 @@ export default function App() {
 function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   const { user } = useAuth();
   const roleLower = (user?.role || '').toLowerCase();
-  const isAdminUser = roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+  const isAdminUser = roleLower === 'superadmin';
   const { showAlert } = useDialog();
   const navigate = useNavigate();
   const location = useLocation();
@@ -414,6 +420,8 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   const [customCategories, setCustomCategories] = useState<any[]>([]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  useEffect(()=>{window.scrollTo(0,0)},[location.pathname]);
+  const [setupRevision, setSetupRevision] = useState(0);
   const [privacyMode, setPrivacyMode] = useState<boolean>(
     () => localStorage.getItem('porulalar_hide_balances') === 'true'
   );
@@ -477,7 +485,7 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
   useEffect(() => {
     if (!user) return;
     const roleLower = (user?.role || '').toLowerCase();
-    const isAdminUser = roleLower.includes('admin');
+    const isAdminUser = roleLower === 'superadmin';
     if (isAdminUser && (location.pathname === '/' || location.pathname === '/dashboard')) {
       navigate('/admin', { replace: true });
     }
@@ -731,12 +739,9 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 bg-slate-800/80 border border-slate-700 py-1.5 px-3 rounded-xl text-xs text-slate-300">
-                <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-mono text-[11px]">Backend API Online</span>
-              </div>
 
-              <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 py-1.5 px-3 rounded-xl">
+
+              <div className="hidden md:flex items-center gap-2 bg-slate-800 border border-slate-700 py-1.5 px-3 rounded-xl">
                 <div className="h-5 w-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px] font-black">
                   {user?.email?.[0]?.toUpperCase() || 'A'}
                 </div>
@@ -753,27 +758,11 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
             </div>
           </div>
 
-          {/* FULL WIDTH HORIZONTAL HUB NAVIGATION BAR FOR SUPERADMIN */}
-          <div className="border-t border-slate-800 bg-slate-950/80 px-4 md:px-6 py-2 overflow-x-auto scrollbar-none">
-            <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => navigate('/admin')}
-                  className="flex items-center gap-2 px-4 py-1.5 text-xs rounded-xl bg-purple-600 text-white font-extrabold shadow-sm cursor-pointer"
-                >
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span>SuperAdmin Console</span>
-                </button>
-              </div>
-              <div className="text-[10px] font-mono text-purple-300 uppercase tracking-widest font-bold">
-                Control Plane Active • Role: SuperAdmin
-              </div>
-            </div>
-          </div>
+          {/* Admin navigation lives in AdminPanel. */}
         </header>
       ) : (
         <header className="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 text-slate-900">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-3">
+          <div className="workspace-top max-w-6xl mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-3">
             {/* Mobile Brand */}
             <div className="flex items-center gap-2 lg:hidden">
               <div className="h-8 w-8 bg-slate-900 text-white rounded-xl flex items-center justify-center">
@@ -789,9 +778,9 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                  placeholder="Search ledger, assets, goals..."
+                  onChange={(e) => {setSearchQuery(e.target.value);setIsSearchFocused(true)}}
+                  onFocus={() => setIsSearchFocused(true)} onKeyDown={e=>{if(e.key==="Escape"){setSearchQuery("");setIsSearchFocused(false)}}}
+                  placeholder="Search expenses and income" aria-label="Search transactions"
                   className="w-full bg-slate-100/80 border border-slate-200 rounded-2xl pl-10 pr-10 py-2 text-xs text-[#0f172a] placeholder:text-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs font-semibold"
                 />
                 {searchQuery && (
@@ -948,9 +937,9 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
       )}
 
       {/* Main Layout view wrapper */}
-      <div className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pt-5 pb-24 lg:pb-10">
-        <main className="w-full">
-          {isAdminUser ? <AdminPage /> : <Outlet />}
+      <div className="workspace-content flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pt-5 pb-24 lg:pb-10">
+        <main data-module={location.pathname.slice(1)} className="w-full" key={location.pathname === '/dashboard' ? setupRevision : 'page'}>
+          <React.Suspense fallback={<p className="p-6" role="status">Loading workspace…</p>}>{isAdminUser ? <AdminPage /> : <Outlet />}</React.Suspense>
         </main>
       </div>
 
@@ -1102,6 +1091,7 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
                   };
 
                   await porulalarStore.addRecord('expenses', expenseObj);
+                  setSetupRevision(r=>r+1);
 
                   form.reset();
                   setActiveQuickForm(null);
@@ -1190,6 +1180,7 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
                   };
 
                   await porulalarStore.addRecord('income', incomeObj);
+                  setSetupRevision(r=>r+1);
                   form.reset();
                   setActiveQuickForm(null);
                   setSchedulerMessage(`Successfully logged ₹${numAmt.toLocaleString('en-IN')} income!`);
@@ -1241,6 +1232,7 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
       <MobileBottomNav
         activeTab={location.pathname.replace('/', '') || 'dashboard'}
         onSelectTab={(tab) => navigate(`/${tab}`)}
+        onSetup={() => setIsOnboardingOpen(true)}
         onOpenQuickAdd={() => setActiveQuickForm('expense')}
         isSuperAdmin={isAdminUser}
         onLogout={handleLogout}
@@ -1250,7 +1242,11 @@ function AppLayout({ handleLogout }: { handleLogout: () => void }) {
         isOpen={isOnboardingOpen}
         userId={user?.uid || ''}
         onClose={() => setIsOnboardingOpen(false)}
-        onComplete={() => porulalarStore.bootstrap(true)}
+        onComplete={() => {
+          // The overview and CFO cards load separate summaries on mount.
+          setSetupRevision(revision => revision + 1);
+          void porulalarStore.bootstrap(true);
+        }}
       />
     </div>
   );

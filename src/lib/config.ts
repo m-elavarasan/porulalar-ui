@@ -33,6 +33,8 @@ export const getHeaders = () => {
   const token = localStorage.getItem('porulalar_access_token');
   return {
     'Content-Type': 'application/json',
+    'X-Client-Channel': 'web',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
   };
 };
+

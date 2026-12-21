@@ -33,7 +33,7 @@ export default function DashboardPage() {
 
   const roleLower = (user?.role || '').toLowerCase();
   const isSuperAdmin =
-    roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+    roleLower === 'superadmin';
 
   if (isSuperAdmin) {
     return <AdminPage />;
@@ -41,6 +41,7 @@ export default function DashboardPage() {
 
   const [wealthData, setWealthData] = useState<WealthOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isQuickActionOpen, setIsQuickActionOpen] = useState(false);
 
   const [banks, setBanks] = useState<Bank[]>([]);
@@ -56,10 +57,12 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       const data = await v2Service.getWealthOverview();
+      if (!data?.snapshot) throw new Error('Missing wealth snapshot');
+      setLoadFailed(false);
       setWealthData(data);
       setRecommendations(data?.recommendations || []);
     } catch (err) {
-      console.error('Error loading wealth overview:', err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -116,11 +119,11 @@ export default function DashboardPage() {
   const snap = wealthData?.snapshot;
   const health = wealthData?.health;
 
-  const totalLiquid = banks.reduce((s, b) => s + (b.currentBalance || 0), 0) || snap?.liquidBankCash || 0;
+  const totalLiquid = banks.reduce((s, b) => s + (b.currentBalance || 0), 0) || snap?.liquidCash || 0;
   const activeChits = chits.filter((c) => c.status === 'Active');
   const chitPaidTotal = activeChits.reduce((s, c) => s + (c.amountPaidTillDate || 0), 0);
   const totalInvValue =
-    investments.reduce((s, i) => s + (i.currentValue || 0), 0) || snap?.totalInvestments || 0;
+    investments.reduce((s, i) => s + (i.currentValue || 0), 0) || snap?.investmentsValue || 0;
   const monthlySip = investments.reduce((s, i) => s + (i.monthlyContribution || 0), 0);
   const cardDues = cards
     .filter((c) => c.cardType === 'Credit' && c.status === 'Active')
@@ -130,23 +133,32 @@ export default function DashboardPage() {
     .reduce((s, l) => s + (l.principalOutstanding || 0), 0);
 
   const monthlyIncome = snap?.monthlyIncome || 0;
-  const monthlyOutflow = (snap?.monthlyExpenses || 0) + (snap?.monthlyEmis || 0);
-  const safeToSpend = Math.max(0, monthlyIncome - monthlyOutflow);
+  const monthlyOutflow = (snap?.monthlyExpenses || 0);
+  const safeToSpend = monthlyIncome - monthlyOutflow;
   const spendRatio = monthlyIncome > 0 ? Math.min(100, Math.round((monthlyOutflow / monthlyIncome) * 100)) : 0;
 
   const score = health?.overallScore ?? 0;
   const userName = user?.email?.split('@')[0] || 'CFO';
 
+  if (!snap) return (
+    <section className="v2-card rounded-2xl p-8 text-center" role="status">
+      <h2 className="font-bold">{loadFailed ? 'Your balances are unavailable' : 'Loading your balances…'}</h2>
+      {loadFailed && <button disabled={loading} onClick={fetchOverview} className="mt-4 rounded-xl bg-emerald-700 px-5 py-3 text-white">{loading ? 'Refreshing…' : 'Try again'}</button>}
+    </section>
+  );
+
   return (
     <div className="space-y-5">
+      <div className="dashboard-title"><h1>Overview</h1><button className="secondary-action" onClick={()=>navigate("/ai-advisor")}>Chat entry <PlusCircle size={16}/></button></div>
+      {loadFailed && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-900">Refresh failed. Showing the last available balances.</p>}
       {/* ── ROW 1: LIGHT MINIMALIST HERO + HEALTH GAUGE ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 v2-card rounded-2xl p-6 flex flex-col justify-between gap-6">
+        <div className="wealth-hero lg:col-span-2 min-w-0 rounded-2xl border border-emerald-200 bg-linear-to-br from-emerald-50 via-white to-white p-4 sm:p-6 flex flex-col justify-between gap-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
                 <span>
-                  Overview for <strong className="text-slate-900 capitalize">{userName}</strong>
+                  <strong className="text-slate-900 capitalize break-all">{new Date().toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</strong>
                 </span>
               </div>
               <div className="mt-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest">
@@ -160,6 +172,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={fetchOverview}
+                disabled={loading}
                 className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 cursor-pointer transition-colors"
                 title="Refresh Wealth Engine"
               >
@@ -185,16 +198,16 @@ export default function DashboardPage() {
           {/* Monthly Cashflow Runway */}
           <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-4 tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-4 tabular-nums">
                 <span className="flex items-center gap-1 text-emerald-700 font-bold">
-                  <ArrowDownRight size={14} /> Inflow: {formatINR(monthlyIncome)}
+                  <ArrowDownRight size={14} /> Income: {formatINR(monthlyIncome)}
                 </span>
                 <span className="flex items-center gap-1 text-rose-600 font-bold">
-                  <ArrowUpRight size={14} /> Outflow: {formatINR(monthlyOutflow)}
+                  <ArrowUpRight size={14} /> Expenses: {formatINR(monthlyOutflow)}
                 </span>
               </div>
               <span className="text-xs font-bold text-slate-900 tabular-nums">
-                Safe-to-Spend: <span className="text-emerald-700">{formatINR(safeToSpend)}</span>
+                Net flow: <span className="text-emerald-700">{formatINR(safeToSpend)}</span>
               </span>
             </div>
             <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
@@ -209,7 +222,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Financial Health Card */}
-        <div className="v2-card rounded-2xl p-6 flex flex-col justify-between gap-4">
+        <div className="v2-card rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Financial Health
@@ -279,7 +292,7 @@ export default function DashboardPage() {
       <PersonalCFOBriefing wealthData={wealthData} />
 
       {/* ── ROW 3: 4-COLUMN WEALTH & OBLIGATIONS BENTO ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         <button
           onClick={() => navigate('/banks')}
           className="v2-card rounded-2xl p-5 text-left hover:border-slate-300 transition-colors cursor-pointer group"

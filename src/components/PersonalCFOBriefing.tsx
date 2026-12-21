@@ -79,7 +79,7 @@ export const PersonalCFOBriefing: React.FC<PersonalCFOBriefingProps> = ({ wealth
 
     const snap = wealthData?.snapshot;
     const liquidCash = snap?.liquidBankCash || 0;
-    const freeCash = Math.max(0, (snap?.monthlyIncome || 0) - (snap?.monthlyExpenses || 0) - (snap?.monthlyEmis || 0));
+    const freeCash = Math.max(0, (snap?.monthlyIncome || 0) - (snap?.monthlyExpenses || 0) - (snap?.monthlyFixedObligations || 0));
 
     setRunningAfford(true);
     try {
@@ -197,7 +197,7 @@ export const PersonalCFOBriefing: React.FC<PersonalCFOBriefingProps> = ({ wealth
                 Liquid Runway:{' '}
                 <strong className="text-slate-900">
                   {snap?.monthlyExpenses
-                    ? `${((snap.liquidBankCash || 0) / snap.monthlyExpenses).toFixed(1)} months`
+                    ? `${((snap.liquidCash || 0) / snap.monthlyExpenses).toFixed(1)} months`
                     : '—'}
                 </strong>
               </div>

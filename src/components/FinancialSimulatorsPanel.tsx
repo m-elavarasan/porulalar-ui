@@ -6,6 +6,7 @@ import { Calculator, TrendingUp, Zap, Sparkles, RefreshCw, ArrowUpRight, ShieldC
 export const FinancialSimulatorsPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'PREPAYMENT' | 'SIP'>('PREPAYMENT');
 
+  const [failure,setFailure]=useState('');
   // Prepayment state
   const [prepayInputs, setPrepayInputs] = useState({
     principalOutstanding: 300000,
@@ -38,11 +39,12 @@ export const FinancialSimulatorsPanel: React.FC = () => {
 
   const handleSimulatePrepayment = async () => {
     setLoadingPrepay(true);
+    setFailure("");
     try {
       const res = await v2Service.runLoanPrepaymentSimulator(prepayInputs);
       setPrepayResult(res);
     } catch (err) {
-      console.error(err);
+      setFailure("Unable to calculate. Check the inputs and try again.");
     } finally {
       setLoadingPrepay(false);
     }
@@ -50,11 +52,12 @@ export const FinancialSimulatorsPanel: React.FC = () => {
 
   const handleSimulateSIP = async () => {
     setLoadingSIP(true);
+    setFailure("");
     try {
       const res = await v2Service.runSIPGrowthSimulator(sipInputs);
       setSipResult(res);
     } catch (err) {
-      console.error(err);
+      setFailure("Unable to calculate. Check the inputs and try again.");
     } finally {
       setLoadingSIP(false);
     }
@@ -62,6 +65,7 @@ export const FinancialSimulatorsPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {failure&&<p role="alert" className="text-rose-700">{failure}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white border border-slate-200/90 shadow-xs">
         <div className="flex items-center gap-3.5">

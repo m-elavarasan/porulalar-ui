@@ -120,10 +120,11 @@ export default function MonthlySplitPage() {
   const [isStatementOpen, setIsStatementOpen] = useState(false);
 
   // Load persisted carryover for selected month
+  const carryoverKey = user?.uid ? `porulalar_carryover_${user.uid}_${monthKey}` : null;
   useEffect(() => {
-    const saved = localStorage.getItem(`porulalar_carryover_${monthKey}`);
+    const saved = carryoverKey && localStorage.getItem(carryoverKey);
     setCarryoverInput(saved ?? '0');
-  }, [monthKey]);
+  }, [carryoverKey]);
 
   // Subscribe to store collections
   useEffect(() => {
@@ -398,7 +399,7 @@ export default function MonthlySplitPage() {
   }, [rows, amountOverrides, monthIncomeTotal, carryoverAmount]);
 
   const handleSaveCarryover = () => {
-    localStorage.setItem(`porulalar_carryover_${monthKey}`, carryoverInput || '0');
+    if (carryoverKey) localStorage.setItem(carryoverKey, carryoverInput || '0');
     setEditingCarryover(false);
   };
 

@@ -8,7 +8,7 @@ export default function AdminPage() {
   const { user, token } = useAuth();
   const navigate = useNavigate();
   const roleLower = (user?.role || '').toLowerCase();
-  const isAdmin = roleLower.includes('admin') || roleLower === 'superadmin' || user?.email === 'admin@porulalar.com';
+  const isAdmin = roleLower === 'superadmin';
 
   if (!user || !isAdmin) {
     return (
