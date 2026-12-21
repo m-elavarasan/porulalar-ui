@@ -1,3 +1,5 @@
+import SecurityPanel from './SecurityPanel';
+import {apiClient} from '../lib/apiClient';
 import { porulalarStore, increment } from '../lib/store';
 import { API_BASE } from '../lib/config';
 import { dataService } from '../services/dataService';
@@ -36,8 +38,11 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
     setIsServerExporting(true);
     try {
       const token = localStorage.getItem('porulalar_access_token');
-      const res = await fetch(`${API_BASE}/api/data/export?password=${encodeURIComponent(backupPassword)}&token=${token}`, {
+      const res = await fetch(`${API_BASE}/api/data/export`, {
+        method:'POST', body:JSON.stringify({password:backupPassword}),
         headers: {
+          'Content-Type':'application/json',
+          'X-Client-Channel': 'web',
           'Authorization': `Bearer ${token}`
         }
       });
@@ -81,7 +86,7 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
 
       const result = await dataService.importBackup(formData);
       await showAlert(`Successfully imported ${result.count} records from server backup!`, 'Import Complete', 'success');
-      if (onRefreshData) onRefreshData();
+      await porulalarStore.bootstrap(true); onRefreshData?.();
     } catch (err: any) {
       console.error(err);
       await showAlert(err.message || 'Failed to import server backup.', 'Import Error', 'error');
@@ -100,7 +105,7 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
     try {
       await dataService.purgeUserData();
       await showAlert('All records purged permanently from server.', 'Database Wiped', 'success');
-      if (onRefreshData) onRefreshData();
+      await porulalarStore.bootstrap(true); onRefreshData?.();
     } catch (e) {
       await showAlert('Purge failed.', 'Error', 'error');
     } finally {
@@ -123,9 +128,11 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
     checkGoogleStatus();
   }, []);
 
-  const handleLinkGoogle = () => {
-    const token = localStorage.getItem('porulalar_access_token');
-    window.location.href = `${API_BASE}/api/google/link?token=${token}`;
+  const handleLinkGoogle = async () => {
+    try {
+      const {url}=await apiClient.post<{url:string}>('/api/google/link');
+      window.location.assign(url);
+    } catch(e:any) {await showAlert(e.message,'Google connection','error')}
   };
 
   const handleDisconnectGoogle = async () => {
@@ -167,7 +174,7 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
         }
       }
       showAlert(`Database reset successfully. Deleted ${deletedCount} records.`, 'Database Wiped', 'success');
-      if (onRefreshData) onRefreshData();
+      await porulalarStore.bootstrap(true); onRefreshData?.();
     } catch (err) {
       console.error('Error wiping database:', err);
       showAlert('An error occurred while wiping the database.', 'Error', 'error');
@@ -178,17 +185,8 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
 
   return (
     <div className="space-y-6 animate-fade-in pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <Sliders className="h-6 w-6 text-indigo-500" /> Preferences & Settings
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">Manage your account data and application preferences.</p>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-100 shadow-sm space-y-8">
-        
+      <div className="v2-card rounded-2xl p-5 space-y-7">
+        <SecurityPanel />
         {/* Data Management Section */}
         <div>
           <div className="flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -197,14 +195,14 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
           </div>
           <p className="text-sm text-slate-500 mb-4">
             Export your entire financial ledger to a secure local file, or restore your account from a previous backup. 
-            All data is processed strictly on your device and synced with your secure server instances.
+            Your server processes the backup. Save the password separately to restore the file.
           </p>
 
           <div className="mb-6 bg-slate-50 border border-slate-100 p-4.5 rounded-2xl max-w-md text-left">
             <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Backup Encryption Password</label>
             <input
               type="password"
-              placeholder="Enter password for Server export/import"
+              placeholder="At least 8 characters to export"
               value={backupPassword}
               onChange={(e) => setBackupPassword(e.target.value)}
               className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 font-medium"
@@ -213,12 +211,12 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Server Encrypted Export */}
+            {/* Encrypted backup */}
             <div className="bg-indigo-50/30 border border-indigo-100 p-5 rounded-2xl flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="h-5 w-5 text-indigo-600" />
-                  <h3 className="font-bold text-slate-800">Server Encrypted Export</h3>
+                  <h3 className="font-bold text-slate-800">Encrypted backup</h3>
                 </div>
                 <p className="text-xs text-slate-500 mb-4 font-medium">
                   Download an AES-GCM password-encrypted backup file directly compiled by the database server.
@@ -233,12 +231,12 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
               </button>
             </div>
 
-            {/* Server Decrypted Import */}
+            {/* Restore backup */}
             <div className="bg-emerald-50/30 border border-emerald-100 p-5 rounded-2xl flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                  <h3 className="font-bold text-slate-800">Server Decrypted Import</h3>
+                  <h3 className="font-bold text-slate-800">Restore backup</h3>
                 </div>
                 <p className="text-xs text-slate-500 mb-4 font-medium">
                   Upload an encrypted backup. The server will decrypt using your password and clean restore your database.
@@ -311,22 +309,7 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
           </div>
         </div>
 
-        {/* Security Section */}
-        <div>
-          <div className="flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            <h2 className="text-lg font-bold text-slate-800">Security & Privacy</h2>
-          </div>
-          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex gap-4 items-start">
-            <ShieldCheck className="h-6 w-6 text-emerald-500 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-bold text-emerald-800 mb-1">Your data is safe and encrypted</h3>
-              <p className="text-xs text-emerald-600/80 leading-relaxed">
-                Porulalar relies on a secure PostgreSQL database backend. Your data is encrypted, never sold, shared, or analyzed by third-parties, and only accessible to you.
-              </p>
-            </div>
-          </div>
-        </div>
+
 
         {/* Wealth Intelligence Targets Section */}
         <div>
@@ -416,7 +399,7 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
         <div>
           <div className="flex items-center gap-2 mb-4 border-b border-rose-100 pb-3">
             <AlertOctagon className="h-5 w-5 text-red-600" />
-            <h2 className="text-lg font-bold text-red-600">Danger Zone & Panic Purge</h2>
+            <h2 className="text-lg font-bold text-red-600">Delete data</h2>
           </div>
           <div className="bg-white border border-red-200 rounded-2xl p-5 flex flex-col md:flex-row gap-4 items-center justify-between">
             <div>
@@ -448,3 +431,4 @@ export default function SettingsPanel({ userId, allData, onRefreshData }: Settin
     </div>
   );
 }
+

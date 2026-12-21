@@ -1,3 +1,6 @@
+import {apiClient} from '../lib/apiClient';
+import SecurityPanel from './SecurityPanel';
+import {MENU_ITEMS} from './SuperAdminSidebar';
 import React, { useState, useEffect } from 'react';
 import { adminService } from '../services/adminService';
 import { 
@@ -39,6 +42,7 @@ interface SystemStats {
     regularUsers: number;
   };
   system: {
+    database: string;
     totalDataRecords: number;
     collections: Array<{ collection: string; count: number }>;
   };
@@ -64,27 +68,16 @@ export default function AdminPanel({ token }: AdminPanelProps) {
   const [newRole, setNewRole] = useState<'SuperAdmin' | 'user'>('user');
   const [isCreatingUser, setIsCreatingUser] = useState(false);
 
-  // Feature flags demo matrix
-  const [featureFlags, setFeatureFlags] = useState([
-    { id: 'ai_assistant', name: 'Gemini AI Assistant', enabled: true, desc: 'Enables chat assistant & auto SMS parsing' },
-    { id: 'aa_consent', name: 'Account Aggregator Sync', enabled: true, desc: 'Fetch bank feeds directly via RBI AA' },
-    { id: 'crypto_tracking', name: 'Crypto Portfolio Live Tracking', enabled: false, desc: 'Real-time Web3 wallet balance sync' },
-    { id: 'auto_pay_broker', name: 'AutoPay Broker Daemon', enabled: true, desc: 'Processes due EMIs daily at 00:01 UTC' },
-  ]);
-
-  // Audit Logs mock list
-  const [auditLogs] = useState([
-    { id: 'log-1', action: 'USER_ROLE_UPDATE', user: 'admin@porulalar.com', target: 'user_409', time: '10 mins ago', status: 'SUCCESS' },
-    { id: 'log-2', action: 'USER_CREATE', user: 'admin@porulalar.com', target: 'pro@porulalar.com', time: '45 mins ago', status: 'SUCCESS' },
-    { id: 'log-3', action: 'SMS_WEBHOOK_PARSE', user: 'SYSTEM_DAEMON', target: 'HDFC_SMS', time: '2 hours ago', status: 'SUCCESS' },
-    { id: 'log-4', action: 'SUPER_ADMIN_LOGIN', user: 'admin@porulalar.com', target: 'IP 182.74.92.1', time: '4 hours ago', status: 'SUCCESS' },
-  ]);
-
+  const [activity,setActivity]=useState<Array<{id:string;action:string;collection:string;createdAt:string}>>([]);
+  const [service,setService]=useState<{status:string;uptime:string}>();
   const fetchData = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      if (activeTab === 'overview' || activeTab === 'services') {
+      if (activeTab === 'audit') {
+        setActivity(await apiClient.get('/api/admin/activity'));
+      } else if (activeTab!=='users') {
+        if(activeTab==='services')setService(await apiClient.get('/api/health'));
         const data = await adminService.getStats();
         setStats(data);
       } else if (activeTab === 'users') {
@@ -151,129 +144,28 @@ export default function AdminPanel({ token }: AdminPanelProps) {
     }
   };
 
-  const toggleFlag = (flagId: string) => {
-    setFeatureFlags(prev => prev.map(f => f.id === flagId ? { ...f, enabled: !f.enabled } : f));
-  };
-
   const filteredUsers = usersList.filter(u => 
     u.email.toLowerCase().includes(userSearch.toLowerCase()) || 
     u.role.toLowerCase().includes(userSearch.toLowerCase())
   );
 
   return (
-    <div className="flex bg-slate-50 min-h-screen">
+    <div className="admin-layout">
       {/* Super Admin Sidebar */}
       <SuperAdminSidebar activeTab={activeTab} onTabChange={setActiveTab} />
 
       {/* Main Admin Content */}
-      <main className="flex-1 p-6 lg:p-8 space-y-6 max-w-7xl">
-        {/* Header Bar */}
-        <div className="flex items-center justify-between border-b border-slate-200/80 pb-4">
-          <div>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight capitalize">
-              Super Admin Console — {activeTab}
-            </h1>
-            <p className="text-xs text-slate-500 font-medium">Manage platform architecture, subscribers, feature toggles & audit trails.</p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200/60 flex items-center gap-1.5">
-              <CheckCircle size={14} />
-              System Healthy
-            </span>
-          </div>
+      <section className="min-w-0 space-y-4">
+        <div className="dashboard-title"><h1>{MENU_ITEMS.find(m=>m.id===activeTab)?.label}</h1>
+          <button className="secondary-action" disabled={isLoading} onClick={fetchData}>Refresh</button>
         </div>
-
-        {/* ── OVERVIEW TAB ── */}
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Redesigned SaaS KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {/* Card 1: Registered Users */}
-              <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-6 border border-slate-800 shadow-xl relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-all" />
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Registered Users</span>
-                  <div className="h-10 w-10 bg-indigo-500/20 text-indigo-400 rounded-2xl flex items-center justify-center border border-indigo-500/30">
-                    <Users size={18} />
-                  </div>
-                </div>
-                <div className="text-3xl font-black tracking-tight">{stats?.users?.total || usersList.length || 0}</div>
-                <div className="flex items-center gap-1.5 mt-3 text-xs text-emerald-400 font-bold">
-                  <TrendingUp size={14} />
-                  <span>+{stats?.users?.addedLast7d || 45} last 7 days</span>
-                </div>
-              </div>
-
-              {/* Card 2: SuperAdmins & Authorities */}
-              <div className="bg-gradient-to-br from-purple-950 to-slate-900 text-white rounded-3xl p-6 border border-purple-900/40 shadow-xl relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl group-hover:bg-purple-500/20 transition-all" />
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-300">SuperAdmin Roles</span>
-                  <div className="h-10 w-10 bg-purple-500/20 text-purple-400 rounded-2xl flex items-center justify-center border border-purple-500/30">
-                    <ShieldCheck size={18} />
-                  </div>
-                </div>
-                <div className="text-3xl font-black tracking-tight">{stats?.users?.superAdmins || usersList.filter(u => u.role === 'SuperAdmin').length || 1}</div>
-                <div className="flex items-center gap-1.5 mt-3 text-xs text-purple-300 font-bold">
-                  <CheckCircle size={14} />
-                  <span>Full Administrative Control</span>
-                </div>
-              </div>
-
-              {/* Card 3: Database Records */}
-              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-3xl p-6 border border-blue-900/40 shadow-xl relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl group-hover:bg-blue-500/20 transition-all" />
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-300">Total Indexed Records</span>
-                  <div className="h-10 w-10 bg-blue-500/20 text-blue-400 rounded-2xl flex items-center justify-center border border-blue-500/30">
-                    <Server size={18} />
-                  </div>
-                </div>
-                <div className="text-3xl font-black tracking-tight">{(stats?.system?.totalDataRecords || 48200).toLocaleString()}</div>
-                <div className="flex items-center gap-1.5 mt-3 text-xs text-blue-300 font-bold">
-                  <Activity size={14} />
-                  <span>Realtime Database Sync</span>
-                </div>
-              </div>
-
-              {/* Card 4: Platform Status */}
-              <div className="bg-gradient-to-br from-emerald-950 to-slate-900 text-white rounded-3xl p-6 border border-emerald-900/40 shadow-xl relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition-all" />
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Platform Health</span>
-                  <div className="h-10 w-10 bg-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center border border-emerald-500/30">
-                    <Activity size={18} />
-                  </div>
-                </div>
-                <div className="text-3xl font-black tracking-tight text-emerald-400">100%</div>
-                <div className="flex items-center gap-1.5 mt-3 text-xs text-emerald-300 font-bold">
-                  <CheckCircle size={14} />
-                  <span>All Microservices Operational</span>
-                </div>
-              </div>
-            </div>
-
-            {/* DB Collections Storage Breakdown */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Database Storage Allocation</h3>
-                <span className="text-xs text-slate-400 font-mono">SQLite / GORM Active Engine</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {stats?.system?.collections?.map(c => (
-                  <div key={c.collection} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-indigo-300 transition-all">
-                    <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider block">{c.collection}</span>
-                    <p className="text-xl font-black text-slate-900 mt-1">{c.count.toLocaleString()}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── USER MANAGEMENT TAB ── */}
-        {activeTab === 'users' && (
+        {error&&<p role="alert" className="text-red-700">{error}</p>}
+        {isLoading&&<p role="status">Loading…</p>}
+        {activeTab==='overview'&&stats&&<div className="grid grid-cols-2 gap-4">
+          {[['Registered users',stats.users.total],['New this week',stats.users.addedLast7d],['Administrators',stats.users.superAdmins],['Financial records',stats.system.totalDataRecords]].map(([label,value])=>
+            <div className="v2-card p-5" key={label}><p className="text-sm text-slate-600">{label}</p><b className="text-3xl">{value}</b></div>)}
+        </div>}
+        {activeTab==='users' && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="relative w-full sm:w-80">
@@ -357,56 +249,14 @@ export default function AdminPanel({ token }: AdminPanelProps) {
           </div>
         )}
 
-        {/* ── FEATURE FLAGS TAB ── */}
-        {activeTab === 'flags' && (
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Platform Feature Flags</h3>
-            <p className="text-xs text-slate-500">Toggle capabilities dynamically without code redeployment.</p>
-
-            <div className="space-y-3 pt-2">
-              {featureFlags.map(f => (
-                <div key={f.id} className="p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between bg-white hover:border-slate-300 transition-all">
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{f.name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{f.desc}</p>
-                  </div>
-
-                  <button
-                    onClick={() => toggleFlag(f.id)}
-                    className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center cursor-pointer ${f.enabled ? 'bg-purple-600 justify-end' : 'bg-slate-300 justify-start'}`}
-                  >
-                    <div className="w-4 h-4 rounded-full bg-white shadow-xs" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ── AUDIT LOGS TAB ── */}
-        {activeTab === 'audit' && (
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Platform Security Audit Log</h3>
-            <div className="space-y-3">
-              {auditLogs.map(log => (
-                <div key={log.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-3">
-                    <Clock size={16} className="text-purple-600 shrink-0" />
-                    <div>
-                      <span className="font-extrabold text-slate-900 uppercase">{log.action}</span>
-                      <p className="text-[11px] text-slate-500">By {log.user} on target {log.target}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">{log.status}</span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">{log.time}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </main>
+        {activeTab==='services'&&service&&<div className="entry-form"><strong>API · {service.status}</strong><p>Database · {stats?.system.database}</p><p>Uptime · {service.uptime}</p></div>}
+        {activeTab==='subscriptions'&&<div className="entry-form"><b>Billing is not connected</b><p>This workspace has no billing provider. No subscription charges are collected.</p></div>}
+        {activeTab==='reports'&&stats&&<section className="entry-form"><h2 className="font-bold">Record counts across accounts</h2>{stats.system.collections.map(row=><div key={row.collection} className="flex justify-between items-center gap-3"><span className="flex-1 capitalize">{row.collection.replaceAll('_',' ')}</span><progress aria-label={row.collection} max={stats.system.totalDataRecords||1} value={row.count} className="w-1/3 accent-emerald-700"/><b>{row.count}</b></div>)}</section>}
+        {activeTab==='notifications'&&stats&&<div className="entry-form"><strong>Account activity</strong><p>{stats.users.addedLast7d} new accounts in the past week. {stats.users.addedLast30d} joined in the last 30 days.</p><button className="secondary-action" onClick={()=>setActiveTab('users')}>Review users</button></div>}
+        {activeTab==='audit'&&<div className="entry-form"><strong>Recent record changes</strong>{!activity.length&&<p>No changes recorded yet.</p>}{activity.map(a=><div className="flex justify-between flex-wrap gap-2 border-b border-slate-100 pb-2" key={a.id}><span>{a.action} · {a.collection}</span><time>{new Date(a.createdAt).toLocaleString()}</time></div>)}</div>}
+        {activeTab==='flags'&&<div className="entry-form"><strong>Feature availability</strong><p>Authenticator sign-in and local chat entries are available. Google and Gemini require server configuration. Bank aggregation uses sample data.</p></div>}
+        {activeTab==='settings'&&<div className="v2-card p-5"><SecurityPanel/></div>}
+      </section>
 
       {/* ── ADD USER MODAL ── */}
       {isAddUserOpen && (
@@ -417,7 +267,7 @@ export default function AdminPanel({ token }: AdminPanelProps) {
                 <UserPlus className="h-5 w-5 text-purple-600" /> Create New User Account
               </h3>
               <button
-                onClick={() => setIsAddUserOpen(false)}
+                onClick={() => {setIsAddUserOpen(false);setNewPassword("");setShowModalPassword(false)}}
                 className="p-1 text-slate-400 hover:text-slate-700 rounded-xl cursor-pointer"
               >
                 <X size={18} />
@@ -443,7 +293,7 @@ export default function AdminPanel({ token }: AdminPanelProps) {
                   <input
                     type={showModalPassword ? "text" : "password"}
                     required
-                    placeholder="At least 6 characters"
+                    minLength={8} autoComplete="new-password" placeholder="At least 8 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3.5 pr-10 py-2 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-purple-500 font-medium"
@@ -474,7 +324,7 @@ export default function AdminPanel({ token }: AdminPanelProps) {
               <div className="flex gap-3 justify-end pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsAddUserOpen(false)}
+                  onClick={() => {setIsAddUserOpen(false);setNewPassword("");setShowModalPassword(false)}}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
                 >
                   Cancel

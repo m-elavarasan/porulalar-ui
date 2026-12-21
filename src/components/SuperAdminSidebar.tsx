@@ -17,7 +17,7 @@ interface SuperAdminSidebarProps {
   onTabChange: (tab: string) => void;
 }
 
-const MENU_ITEMS = [
+export const MENU_ITEMS = [
   { id: 'overview', label: 'Dashboard KPI', icon: LayoutDashboard },
   { id: 'users', label: 'User Management', icon: Users },
   { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
@@ -31,7 +31,7 @@ const MENU_ITEMS = [
 
 export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab, onTabChange }) => {
   return (
-    <aside className="w-64 bg-white border-r border-slate-200/80 shrink-0 p-4 flex flex-col justify-between hidden md:flex min-h-[calc(100vh-64px)]">
+    <aside className="admin-nav">
       <div className="space-y-6">
         <div className="px-3 flex items-center gap-2 text-indigo-600 font-bold text-xs uppercase tracking-wider">
           <ShieldAlert size={16} />
@@ -44,7 +44,7 @@ export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab,
             const isActive = activeTab === item.id;
             return (
               <button
-                key={item.id}
+                key={item.id} aria-current={isActive?"page":undefined}
                 onClick={() => onTabChange(item.id)}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-saas ${
                   isActive
@@ -60,10 +60,7 @@ export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab,
         </nav>
       </div>
 
-      <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/60 text-xs space-y-1">
-        <span className="font-semibold text-slate-900 block">System Version v2.4.0</span>
-        <p className="text-slate-500">Node: Active • PostgreSQL: Healthy</p>
-      </div>
+
     </aside>
   );
 };

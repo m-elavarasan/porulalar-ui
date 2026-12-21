@@ -367,6 +367,7 @@ export interface Recommendation {
 }
 
 export interface FinancialSnapshot {
+  monthlyExpenses: number;
   netWorth: number;
   liquidCash: number;
   investmentsValue: number;

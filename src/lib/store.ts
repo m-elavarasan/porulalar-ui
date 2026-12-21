@@ -261,7 +261,7 @@ class PorulalarStore {
       if (!data.assetName || typeof data.assetName !== 'string' || data.assetName.trim() === '') {
         throw new Error('Asset Name is required.');
       }
-      if (typeof data.currentValue !== 'number' || data.currentValue <= 0) {
+      if (typeof data.currentEstimatedValue !== 'number' || data.currentEstimatedValue <= 0) {
         throw new Error('Asset Current Value must be a positive number.');
       }
     }
@@ -278,7 +278,7 @@ class PorulalarStore {
 
     // 12. Recurring Autopay Transactions
     if (collectionName === 'recurring' || collectionName === 'recurringTransactions') {
-      if (!data.title || typeof data.title !== 'string' || data.title.trim() === '') {
+      if (!String(data.description || data.sourceOrSubCategory || '').trim()) {
         throw new Error('Recurring Autopay Title is required.');
       }
       if (typeof data.amount !== 'number' || data.amount <= 0) {
@@ -291,7 +291,7 @@ class PorulalarStore {
       if (!data.category || typeof data.category !== 'string' || data.category.trim() === '') {
         throw new Error('Budget Category is required.');
       }
-      if (typeof data.monthlyCap !== 'number' || data.monthlyCap <= 0) {
+      if (typeof data.limit !== 'number' || data.limit <= 0) {
         throw new Error('Monthly Cap Limit must be a positive number.');
       }
     }
